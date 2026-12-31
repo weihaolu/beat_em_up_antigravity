@@ -189,59 +189,51 @@ class AttackSpec {
   final double hitstop;
 }
 
-/// Four-hit punch chain. Holding UP on the finisher swaps to Rising Uppercut.
+/// Three-hit signature brawler combo:
+///   1. Right Punch (fast straight right cross)
+///   2. Left Uppercut (rising uppercut pop)
+///   3. Right Swing (heavy haymaker finisher that bowls foes into crowds)
+/// Holding UP on the 3rd hit swaps to the SKYWARD launcher uppercut.
 const List<AttackSpec> kAttackChain = [
   AttackSpec(
-    tag: 'jab',
-    duration: 0.25,
-    activeAt: 0.05,
-    reach: 112,
-    damage: 9,
-    lunge: 12,
-    knockdown: false,
-    word: 'POW!',
-    launchVx: 165,
-    rageGain: 5,
-    hitstop: 0.024,
-  ),
-  AttackSpec(
-    tag: 'cross',
+    tag: 'right_punch',
     duration: 0.27,
-    activeAt: 0.08,
+    activeAt: 0.05,
     reach: 118,
     damage: 11,
-    lunge: 15,
+    lunge: 14,
     knockdown: false,
-    word: 'BAM!',
-    launchVx: 185,
-    rageGain: 6,
-    hitstop: 0.030,
+    word: 'POW!',
+    launchVx: 175,
+    rageGain: 5,
+    hitstop: 0.026,
   ),
   AttackSpec(
-    tag: 'hook',
-    duration: 0.31,
-    activeAt: 0.095,
-    reach: 126,
-    damage: 14,
+    tag: 'left_uppercut',
+    duration: 0.32,
+    activeAt: 0.085,
+    reach: 124,
+    damage: 15,
     lunge: 18,
     knockdown: false,
-    word: 'CRACK!',
-    launchVx: 210,
-    shake: 6,
+    word: 'UPPER!',
+    launchVx: 155,
+    launchVz: 165,
+    shake: 6.5,
     rageGain: 7,
     hitstop: 0.038,
   ),
   AttackSpec(
-    tag: 'finisher',
-    duration: 0.44,
-    activeAt: 0.125,
+    tag: 'right_swing',
+    duration: 0.43,
+    activeAt: 0.12,
     reach: 146,
-    damage: 24,
+    damage: 25,
     lunge: 28,
     knockdown: true,
     bowlsEnemies: true,
     word: 'BOOM!',
-    launchVx: 430,
+    launchVx: 435,
     launchVz: 255,
     shake: 11,
     rageGain: 10,
@@ -252,7 +244,7 @@ const List<AttackSpec> kAttackChain = [
 const AttackSpec kUppercutFinisher = AttackSpec(
   tag: 'uppercut',
   duration: 0.43,
-  activeAt: 0.11,
+  activeAt: 0.105,
   reach: 132,
   damage: 23,
   lunge: 20,
@@ -295,20 +287,28 @@ const double kAirControlSpeed = 198;
 const double kAirRunControlSpeed = 262;
 const double kDashDuration = 0.22;
 const double kDashSpeed = 610;
-const double kDashInvuln = 0.16;
+const double kDashInvuln = 0.18;
 const double kDashCooldown = 0.34;
 const double kGuardChipFactor = 0.25;
-const double kParryStunDuration = 1.15;
+const double kGuardHitDuration = 0.20;
+const double kParryStunDuration = 1.25;
+const double kCounterOnlyStunDuration = 1.55;
 const double kParryRageBonus = 18;
+const double kCounterDuration = 0.36;
+const double kCounterActiveAt = 0.10;
+const int kCounterDamage = 20;
+const int kCounterSpecialDamage = 32;
+const double kPerfectDodgeRageBonus = 12;
+const int kPerfectDodgeScore = 200;
 
-// Jump & air smash tuning.
+// Jump & flying jump kick tuning.
 const double kJumpVelocity = 700;
 const double kGravity = 1760;
 const double kJumpAirTime = 2 * kJumpVelocity / kGravity;
 const double kJumpLandingTime = 0.14;
-const double kAirAttackReach = 126;
-const int kAirAttackDamage = 19;
-const double kAirAttackActiveAt = 0.08;
+const double kAirAttackReach = 132;
+const int kAirAttackDamage = 20;
+const double kAirAttackActiveAt = 0.075;
 
 // FLAME FLUTTER & BLITZ BREAK tuning.
 const double kSpecialDuration = 0.88;

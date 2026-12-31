@@ -506,39 +506,13 @@ class HarborBrawlGame extends FlameGame {
   }
 
   // -------------------------------------------------------------------------
-  // Player state machine
+  // Player state machine (100% manual directional aiming — never auto-faces)
   // -------------------------------------------------------------------------
-
-  Fighter? _nearestEnemy({double maxDistance = 330}) {
-    Fighter? best;
-    var bestScore = double.infinity;
-    for (final enemy in enemies) {
-      if (enemy.hp <= 0 || enemy.state == FighterState.down) continue;
-      final dx = (enemy.x - player.x).abs();
-      final dy = (enemy.y - player.y).abs();
-      if (dx > maxDistance || dy > 155) continue;
-      final score = dx + dy * 2.2;
-      if (score < bestScore) {
-        bestScore = score;
-        best = enemy;
-      }
-    }
-    return best;
-  }
-
-  void _autoFace() {
-    final target = _nearestEnemy();
-    if (target == null) return;
-    final dx = target.x - player.x;
-    if (dx.abs() > 6) player.facing = dx > 0 ? 1 : -1;
-  }
 
   void _faceForAttack() {
     final ax = input.axisX;
-    if (ax.abs() > 0.35) {
+    if (ax.abs() > 0.15) {
       player.facing = ax > 0 ? 1 : -1;
-    } else {
-      _autoFace();
     }
   }
 
@@ -551,6 +525,9 @@ class HarborBrawlGame extends FlameGame {
     if (p.parryWindowTimer > 0) {
       p.parryWindowTimer = math.max(0, p.parryWindowTimer - step);
     }
+    if (p.guardHitTimer > 0) {
+      p.guardHitTimer = math.max(0, p.guardHitTimer - step);
+    }
     if (p.dashCooldown > 0) {
       p.dashCooldown = math.max(0, p.dashCooldown - step);
     }
@@ -558,8 +535,8 @@ class HarborBrawlGame extends FlameGame {
     final ax = input.axisX;
     final ay = input.axisY;
 
-    // Activate fresh Perfect Parry window whenever guard is freshly tapped
-    // from an actionable ground state.
+    // Activate fresh Perfect Parry / Counter window whenever guard is freshly
+    // tapped from an actionable ground state.
     if (input.parryJustPressed &&
         (p.state == FighterState.idle ||
             p.state == FighterState.walk ||
@@ -568,10 +545,13 @@ class HarborBrawlGame extends FlameGame {
             p.state == FighterState.attack)) {
       input.consumeParryTap();
       p.parryWindowTimer = difficulty.parryWindow;
+      p.guardHitTimer = 0;
       p.setState(FighterState.guard);
       p.vx = 0;
       p.vy = 0;
-      _autoFace();
+      if (ax.abs() > 0.15) {
+        p.facing = ax > 0 ? 1 : -1;
+      }
     }
 
     switch (p.state) {
@@ -608,7 +588,9 @@ class HarborBrawlGame extends FlameGame {
         _updatePlayerRun(p, step, ax, ay);
 
       case FighterState.guard:
-        _autoFace();
+        if (ax.abs() > 0.35 && p.guardHitTimer <= 0) {
+          p.facing = ax > 0 ? 1 : -1;
+        }
         p.x = _clampToView(p.x + p.vx * step, 42);
         p.vx *= math.exp(-10 * step);
         if (p.dashCooldown <= 0 && input.consumeDash()) {
@@ -628,7 +610,9 @@ class HarborBrawlGame extends FlameGame {
           _startPlayerAttack(0);
           return;
         }
-        if (!input.guardHeld && p.parryWindowTimer <= 0) {
+        if (!input.guardHeld &&
+            p.parryWindowTimer <= 0 &&
+            p.guardHitTimer <= 0) {
           final runDir = input.consumeRun();
           if (runDir != 0) {
             _startPlayerRun(runDir);
@@ -636,6 +620,9 @@ class HarborBrawlGame extends FlameGame {
             p.setState(FighterState.idle);
           }
         }
+
+      case FighterState.counter:
+        _updatePlayerCounter(p, step);
 
       case FighterState.dash:
         _updatePlayerDash(p, step, ay);
@@ -691,7 +678,6 @@ class HarborBrawlGame extends FlameGame {
       f.walkTime += step;
     } else {
       if (f.state != FighterState.idle) f.setState(FighterState.idle);
-      _autoFace();
     }
     f.x = _clampToView(f.x, 42);
     f.y = f.y.clamp(kLaneTop, kLaneBottom).toDouble();
@@ -767,7 +753,6 @@ class HarborBrawlGame extends FlameGame {
         _updatePlayerGround(p, step, ax, ay);
       } else {
         p.setState(FighterState.idle);
-        _autoFace();
       }
       return;
     }
@@ -892,21 +877,22 @@ class HarborBrawlGame extends FlameGame {
       _sfx('whoosh.wav', volume: 0.36);
 
       final depth = depthScaleAt(p.y);
-      final heavyArc = spec.knockdown || spec.damage >= 14;
-      final isUpper = spec.tag == 'uppercut';
+      final heavyArc = spec.knockdown || spec.damage >= 15;
+      final isUpper = spec.tag == 'left_uppercut' || spec.tag == 'uppercut';
+      final isSwing = spec.tag == 'right_swing' || spec.tag == 'blitz';
       _fxFront.add(
         SwingArcVfx(
-          x: p.x + p.facing * (heavyArc ? 34 : 26),
-          y: p.y - (isUpper ? 124 : 108) * depth,
+          x: p.x + p.facing * (isSwing ? 38 : (heavyArc ? 32 : 26)),
+          y: p.y - (isUpper ? 128 : 108) * depth,
           facing: p.facing,
-          radius: heavyArc ? 78 : 56,
-          color: spec.knockdown
+          radius: isSwing ? 84 : (isUpper ? 72 : 56),
+          color: isSwing
               ? _flameHot
-              : (spec.tag == 'hook' ? _gold : _cyanHot),
-          thickness: heavyArc ? 15 : 10,
-          startAngle: isUpper ? 0.55 : -0.95,
-          sweep: isUpper ? -1.95 : 1.75,
-          verticalScale: isUpper ? 1.05 : 0.72,
+              : (isUpper ? _gold : _cyanHot),
+          thickness: isSwing ? 16 : (isUpper ? 13 : 10),
+          startAngle: isUpper ? 0.65 : (isSwing ? -1.15 : -0.95),
+          sweep: isUpper ? -2.05 : (isSwing ? 2.15 : 1.75),
+          verticalScale: isUpper ? 1.12 : 0.72,
           life: heavyArc ? 0.17 : 0.13,
         ),
       );
@@ -1029,28 +1015,29 @@ class HarborBrawlGame extends FlameGame {
         final depth = depthScaleAt(p.y);
         _fxFront.add(
           SwingArcVfx(
-            x: p.x + p.facing * 28,
-            y: p.y - p.z - 92 * depth,
+            x: p.x + p.facing * 34,
+            y: p.y - p.z - 82 * depth,
             facing: p.facing,
-            radius: 70,
+            radius: 74,
             color: _flameHot,
             thickness: 14,
-            startAngle: -0.65,
-            sweep: 1.55,
+            startAngle: -0.45,
+            sweep: 1.25,
+            verticalScale: 0.64,
             life: 0.16,
           ),
         );
         _playerStrike(
-          moveTag: 'air_smash',
+          moveTag: 'jump_kick',
           reach: kAirAttackReach,
           depthTolerance: 44,
           damage: kAirAttackDamage,
-          launchVx: 290,
+          launchVx: 305,
           launchVz: 245,
           knockdown: true,
           bowlsEnemies: false,
-          word: 'SMASH!',
-          shake: 8,
+          word: 'KICK!',
+          shake: 8.5,
           rageGain: 7,
           hitstop: 0.048,
         );
@@ -1265,7 +1252,7 @@ class HarborBrawlGame extends FlameGame {
         life: 0.30,
       ),
     );
-    _sfx('select.wav', volume: 0.25);
+    _sfx('energy_charge.mp3', volume: 0.55);
   }
 
   double _lastPlasmaNotice = -10;
@@ -1290,6 +1277,13 @@ class HarborBrawlGame extends FlameGame {
   void _beginEnergyArmCycle(Fighter p) {
     if (p.energyPendingShots <= 0) return;
     p.energyPendingShots -= 1;
+    // Allow explicit manual left/right aiming between rapid shots (never auto-aim).
+    final ax = input.axisX;
+    if (ax.abs() > 0.35) {
+      final manualDir = ax > 0 ? 1 : -1;
+      p.facing = manualDir;
+      p.energyFirstDir = manualDir;
+    }
     p.energyActiveArm = p.energyNextArm;
     p.energyNextArm = 1 - p.energyActiveArm;
     p.energyCycleTime = 0;
@@ -1445,7 +1439,7 @@ class HarborBrawlGame extends FlameGame {
         ),
       );
     }
-    _sfx('whoosh.wav', volume: 0.30);
+    _sfx('energy_blast.mp3', volume: 0.65);
   }
 
   void _spawnEnemyBolt(Fighter enemy, {double laneShift = 0}) {
@@ -1477,7 +1471,7 @@ class HarborBrawlGame extends FlameGame {
         life: 0.22,
       ),
     );
-    _sfx('whoosh.wav', volume: 0.34);
+    _sfx('energy_enemy_blast.mp3', volume: 0.62);
   }
 
   void _reflectBolt(PlasmaBolt bolt, {required bool viaParry}) {
@@ -1503,7 +1497,7 @@ class HarborBrawlGame extends FlameGame {
     _comicWord('REFLECT!', bolt.x, bolt.y - bolt.z - 42, special: true);
     _hitstop(0.055);
     _shake(7, duration: 0.2);
-    _sfx('hit_special.wav', volume: 0.85);
+    _sfx('energy_reflect.mp3', volume: 0.85);
   }
 
   void _updateBolts(double step) {
@@ -1591,7 +1585,6 @@ class HarborBrawlGame extends FlameGame {
 
         if (p.parryWindowTimer > 0) {
           p.parryWindowTimer = 0;
-          p.facing = bolt.vx < 0 ? 1 : -1;
           _reflectBolt(bolt, viaParry: true);
         } else {
           bolt.consumed = true;
@@ -1632,26 +1625,86 @@ class HarborBrawlGame extends FlameGame {
       final r = wave.currentRadius;
       if ((dist - r).abs() <= 24) {
         wave.hitPlayer = true;
-        _damagePlayer(wave.damage, wave.x, true);
+        _damagePlayer(
+          wave.damage,
+          wave.x,
+          true,
+          defenseType: AttackDefenseType.dodgeOnly,
+        );
       }
     }
     shockwaves.removeWhere((w) => w.isDone);
   }
 
   // -------------------------------------------------------------------------
-  // Player damage, Guard, Perfect Parry, Knockdown & Respawn
+  // Player damage, Guard, Perfect Parry / Counter, Perfect Dodge & Respawn
   // -------------------------------------------------------------------------
 
-  void _triggerPerfectParry({Fighter? attacker, required double impactX}) {
+  void _triggerPerfectDodge(Fighter? attacker) {
     final p = player;
+    if (attacker != null) {
+      if (attacker.perfectDodgeAwarded) return;
+      attacker.perfectDodgeAwarded = true;
+    }
+    rage.gain(kPerfectDodgeRageBonus);
+    combo.addBonusStyle(18);
+    _addScore(kPerfectDodgeScore);
+    final depth = depthScaleAt(p.y);
+    final fxY = p.y - p.z - 110 * depth;
+    _fxFront.add(
+      AirRingVfx(
+        x: p.x,
+        y: fxY,
+        startRadius: 12,
+        endRadius: 68,
+        color: _cyanHot,
+        thickness: 4.5,
+        life: 0.24,
+      ),
+    );
+    _fxFront.add(
+      FloatingTextVfx(
+        x: p.x,
+        y: fxY - 46,
+        text: 'PERFECT DODGE!',
+        color: _gold,
+        fontSize: 12,
+        rise: 34,
+        life: 0.72,
+      ),
+    );
+    _sfx('whoosh.wav', volume: 0.55);
+  }
+
+  void _triggerPerfectParry({
+    Fighter? attacker,
+    required double impactX,
+    AttackDefenseType defenseType = AttackDefenseType.normal,
+  }) {
+    final p = player;
+    final isCounterOnly = defenseType == AttackDefenseType.counterOnly;
     p.parryWindowTimer = 0;
-    p.invuln = math.max(p.invuln, 0.36);
+    p.guardHitTimer = 0;
+    p.invuln = math.max(p.invuln, kCounterDuration + 0.14);
     parriesLanded++;
     _parryToken++;
-    rage.gain(kParryRageBonus);
+    rage.gain(isCounterOnly ? kParryRageBonus + 6 : kParryRageBonus);
     plasma.grant(1);
-    combo.addBonusStyle(24);
-    _addScore(350);
+    combo.addBonusStyle(isCounterOnly ? 32 : 24);
+    _addScore(isCounterOnly ? 500 : 350);
+
+    // Launch ROCK's dedicated Parry Deflect -> Explosive Counter animation!
+    p.setState(FighterState.counter);
+    p.counterHitDone = false;
+    p.counterTarget = attacker;
+    p.counterSourceType = defenseType;
+    p.vx = 0;
+    p.vy = 0;
+    p.z = 0;
+    p.vz = 0;
+    if (attacker != null && (attacker.x - p.x).abs() > 4) {
+      p.facing = attacker.x >= p.x ? 1 : -1;
+    }
 
     final depth = depthScaleAt(p.y);
     final fxY = p.y - 110 * depth;
@@ -1661,21 +1714,28 @@ class HarborBrawlGame extends FlameGame {
         x: p.x,
         y: p.y,
         startRadius: 16,
-        endRadius: 145,
-        color: _cyanHot,
+        endRadius: isCounterOnly ? 175 : 145,
+        color: isCounterOnly ? _gold : _cyanHot,
         thickness: 6,
         life: 0.38,
       ),
     );
-    _comicWord('PARRY!', p.x, fxY - 48, special: true);
-    _hitstop(0.070);
-    _shake(7, duration: 0.22);
-    _sfx('hit_special.wav', volume: 0.9);
+    _comicWord(
+      isCounterOnly ? 'COUNTER!' : 'PARRY!',
+      p.x,
+      fxY - 48,
+      special: true,
+    );
+    _hitstop(isCounterOnly ? 0.080 : 0.068);
+    _shake(isCounterOnly ? 8.5 : 7, duration: 0.24);
+    _sfx('energy_reflect.mp3', volume: 0.82);
 
     if (attacker != null && attacker.hp > 0) {
       attacker.setState(FighterState.stunned);
-      attacker.stunTimer = attacker.isBoss ? 0.85 : kParryStunDuration;
-      attacker.vx = (attacker.x >= p.x ? 1 : -1) * 165.0;
+      attacker.stunTimer = attacker.isBoss
+          ? (isCounterOnly ? 1.15 : 0.85)
+          : (isCounterOnly ? kCounterOnlyStunDuration : kParryStunDuration);
+      attacker.vx = (attacker.x >= p.x ? 1 : -1) * 140.0;
       attacker.z = 0;
       attacker.vz = 0;
       attacker.struck = true;
@@ -1683,13 +1743,115 @@ class HarborBrawlGame extends FlameGame {
         FloatingTextVfx(
           x: attacker.x,
           y: attacker.y - 196 * attacker.size,
-          text: 'STAGGERED!',
-          color: _cyanHot,
+          text: isCounterOnly ? 'COUNTERED!' : 'STAGGERED!',
+          color: isCounterOnly ? _gold : _cyanHot,
           fontSize: 11,
           rise: 30,
-          life: 0.75,
+          life: 0.80,
         ),
       );
+    }
+  }
+
+  void _updatePlayerCounter(Fighter p, double step) {
+    // Allow responsive combo follow-up after the counter strike lands!
+    if (p.counterHitDone && p.stateTime >= kCounterActiveAt + 0.14) {
+      if (input.consumeAttack()) {
+        _faceForAttack();
+        _startPlayerAttack(0);
+        return;
+      }
+      if (p.dashCooldown <= 0 && input.consumeDash()) {
+        _startPlayerDash(input.axisX);
+        return;
+      }
+    }
+
+    if (!p.counterHitDone && p.stateTime >= kCounterActiveAt) {
+      p.counterHitDone = true;
+      final isSpecialCounter =
+          p.counterSourceType == AttackDefenseType.counterOnly;
+      p.x = _clampToView(p.x + p.facing * 24, 42);
+      final depth = depthScaleAt(p.y);
+      _fxFront.add(
+        SwingArcVfx(
+          x: p.x + p.facing * 36,
+          y: p.y - 108 * depth,
+          facing: p.facing,
+          radius: 82,
+          color: isSpecialCounter ? _gold : _cyanHot,
+          thickness: 15,
+          startAngle: -0.95,
+          sweep: 1.95,
+          life: 0.18,
+        ),
+      );
+      _sfx('hit_heavy.wav', volume: 0.88);
+
+      // Connect the counter strike directly onto the staggered attacker while
+      // preserving their stunned punish window if they survive!
+      final primary = p.counterTarget;
+      final counterDmg = isSpecialCounter
+          ? kCounterSpecialDamage
+          : kCounterDamage;
+      if (primary != null &&
+          primary.hp > 0 &&
+          (primary.x - p.x).abs() <= 165 &&
+          (primary.y - p.y).abs() <= 54) {
+        final keepStun = primary.stunTimer;
+        final wasStunned = primary.state == FighterState.stunned;
+        final dir = primary.x >= p.x ? 1.0 : -1.0;
+        _damageEnemy(
+          primary,
+          counterDmg,
+          dir,
+          launchVx: 145,
+          launchVz: 0,
+          knockdown: false,
+          bowlsEnemies: false,
+          special: false,
+          moveTag: 'counter_strike',
+          word: 'SMASH!',
+          shake: 8,
+          rageGain: 4,
+          hitstop: 0.044,
+        );
+        if (primary.hp > 0 && wasStunned) {
+          primary.setState(FighterState.stunned);
+          primary.stunTimer = math.max(keepStun, 0.75);
+          primary.vx = dir * 130.0;
+        }
+      }
+      // Push back any other enemies crowding ROCK during the counter burst.
+      for (final other in enemies) {
+        if (other == primary || other.hp <= 0 || other.state == FighterState.down) {
+          continue;
+        }
+        final relX = (other.x - p.x) * p.facing;
+        if (relX >= -24 && relX <= 148 && (other.y - p.y).abs() <= 46) {
+          _damageEnemy(
+            other,
+            (counterDmg * 0.65).round(),
+            other.x >= p.x ? 1.0 : -1.0,
+            launchVx: 260,
+            launchVz: 180,
+            knockdown: true,
+            bowlsEnemies: false,
+            special: false,
+            moveTag: 'counter_splash',
+            word: '',
+            shake: 5,
+            rageGain: 2,
+            hitstop: 0,
+          );
+        }
+      }
+    }
+
+    if (p.stateTime >= kCounterDuration) {
+      p.counterTarget = null;
+      p.counterHitDone = false;
+      p.setState(FighterState.idle);
     }
   }
 
@@ -1698,63 +1860,127 @@ class HarborBrawlGame extends FlameGame {
     double fromX,
     bool heavy, {
     Fighter? attacker,
+    AttackDefenseType defenseType = AttackDefenseType.normal,
   }) {
     final p = player;
     if (phase != GamePhase.active) return;
-    if (p.invuln > 0 ||
-        p.state == FighterState.special ||
+    if (p.state == FighterState.special ||
+        p.state == FighterState.counter ||
         p.state == FighterState.down ||
         p.hp <= 0) {
       return;
     }
-
-    final dir = p.x >= fromX ? 1 : -1;
-
-    // 1. Check Perfect Parry window!
-    if (p.parryWindowTimer > 0) {
-      _triggerPerfectParry(
-        attacker: attacker,
-        impactX: p.x - dir * 24,
-      );
+    if (p.invuln > 0) {
+      if (defenseType == AttackDefenseType.dodgeOnly &&
+          p.state == FighterState.dash) {
+        _triggerPerfectDodge(attacker);
+      }
       return;
     }
 
-    // 2. Check Active Guard (75% damage reduction, non-lethal light chip, no knockdown)!
-    if (p.state == FighterState.guard || input.guardHeld) {
-      final chip = math.max(1, (rawDamage * kGuardChipFactor).round());
-      final applied = p.hp > chip ? chip : math.max(0, p.hp.floor() - 1);
-      damageTaken += applied;
-      p.hp = math.max(1, p.hp - applied);
-      p.vx = dir * (heavy ? 210.0 : 125.0);
-      p.invuln = 0.28;
-      final depth = depthScaleAt(p.y);
-      final hitY = p.y - 112 * depth;
-      _fxFront.add(
-        AirRingVfx(
-          x: p.x - dir * 18,
-          y: hitY,
-          startRadius: 8,
-          endRadius: 44,
-          color: _cyanHot,
-          thickness: 4,
-          life: 0.2,
-        ),
-      );
-      _fxFront.add(
-        FloatingTextVfx(
-          x: p.x,
-          y: hitY - 54,
-          text: 'GUARD',
-          color: _cyanHot,
-          fontSize: 11,
-          rise: 24,
-          life: 0.48,
-        ),
-      );
-      _hitstop(0.024);
-      _shake(3.5, duration: 0.14);
-      _sfx('hit_light.wav', volume: 0.55);
-      return;
+    final dir = p.x >= fromX ? 1 : -1;
+    final depth = depthScaleAt(p.y);
+    final hitY = p.y - 112 * depth;
+
+    // 0. Dodge-Only (CRIMSON UNBLOCKABLE): pierces BOTH Guard AND Parry!
+    if (defenseType == AttackDefenseType.dodgeOnly) {
+      final triedBlock =
+          p.parryWindowTimer > 0 ||
+          p.state == FighterState.guard ||
+          input.guardHeld;
+      if (triedBlock) {
+        p.parryWindowTimer = 0;
+        p.guardHitTimer = 0;
+        _fxFront.add(
+          FloatingTextVfx(
+            x: p.x,
+            y: hitY - 62,
+            text: 'UNBLOCKABLE!',
+            color: const Color(0xFFFF385C),
+            fontSize: 12,
+            rise: 32,
+            life: 0.72,
+          ),
+        );
+      }
+    } else {
+      // 1. Check Perfect Parry / Counter window!
+      if (p.parryWindowTimer > 0) {
+        _triggerPerfectParry(
+          attacker: attacker,
+          impactX: p.x - dir * 24,
+          defenseType: defenseType,
+        );
+        return;
+      }
+
+      // 2. Check Active Guard: blocks NORMAL attacks (75% mitigation + brace
+      // animation), but Counter-Only attacks crush passive hold-guard!
+      if (p.state == FighterState.guard || input.guardHeld) {
+        if (defenseType == AttackDefenseType.counterOnly) {
+          p.guardHitTimer = 0;
+          _fxFront.add(
+            FloatingTextVfx(
+              x: p.x,
+              y: hitY - 62,
+              text: 'GUARD CRUSH!',
+              color: _gold,
+              fontSize: 12,
+              rise: 32,
+              life: 0.72,
+            ),
+          );
+        } else {
+          final chip = math.max(1, (rawDamage * kGuardChipFactor).round());
+          final applied = p.hp > chip ? chip : math.max(0, p.hp.floor() - 1);
+          damageTaken += applied;
+          p.hp = math.max(1, p.hp - applied);
+          p.vx = dir * (heavy ? 210.0 : 125.0);
+          p.invuln = 0.28;
+          p.guardHitTimer = kGuardHitDuration;
+          _fxFront.add(
+            AirRingVfx(
+              x: p.x - dir * 18,
+              y: hitY,
+              startRadius: 8,
+              endRadius: 48,
+              color: _cyanHot,
+              thickness: 4.5,
+              life: 0.22,
+            ),
+          );
+          for (var i = 0; i < 6; i++) {
+            final ang = (_rng.nextDouble() - 0.5) * 1.6 + (dir > 0 ? math.pi : 0);
+            final spd = 120 + _rng.nextDouble() * 170;
+            _fxFront.add(
+              SparkVfx(
+                x: p.x - dir * 18,
+                y: hitY,
+                vx: math.cos(ang) * spd,
+                vy: math.sin(ang) * spd - 35,
+                color: i.isEven ? _cyanHot : Colors.white,
+                size: 2.8,
+                life: 0.24,
+              ),
+            );
+          }
+          _fxFront.add(
+            FloatingTextVfx(
+              x: p.x,
+              y: hitY - 54,
+              text: 'BLOCK',
+              color: _cyanHot,
+              fontSize: 11,
+              rise: 24,
+              life: 0.48,
+            ),
+          );
+          _hitstop(0.024);
+          _shake(3.5, duration: 0.14);
+          _sfx('hit_light.wav', volume: 0.55);
+          return;
+        }
+      }
     }
 
     // 3. Unblocked hit on ROCK.
@@ -1768,8 +1994,6 @@ class HarborBrawlGame extends FlameGame {
     combo.reset();
     rage.gain(heavy ? 8 : 5); // Taking punishment fuels comeback RAGE!
 
-    final depth = depthScaleAt(p.y);
-    final hitY = p.y - 115 * depth;
     _fxFront.add(
       StarBurstVfx(
         x: p.x - dir * 8,
@@ -2105,13 +2329,13 @@ class HarborBrawlGame extends FlameGame {
     } else {
       if (!special || player.specialTicksDone.isEven) {
         final file = energy
-            ? 'hit_light.wav'
+            ? 'energy_hit.mp3'
             : (special
                   ? 'hit_special.wav'
                   : (heavy ? 'hit_heavy.wav' : 'hit_light.wav'));
         _sfx(
           file,
-          volume: energy ? 0.5 : (special ? 0.55 : (heavy ? 0.85 : 0.72)),
+          volume: energy ? 0.68 : (special ? 0.55 : (heavy ? 0.85 : 0.72)),
         );
       }
 
@@ -2398,13 +2622,7 @@ class HarborBrawlGame extends FlameGame {
 
         case FighterState.windup:
           enemy.facing = player.x >= enemy.x ? 1 : -1;
-          final windupDur = switch (enemy.currentMove) {
-            EnemyMove.meteorSlam => 0.42,
-            EnemyMove.kingpinRush => 0.44,
-            EnemyMove.plasmaShot || EnemyMove.twinOrbs => 0.42,
-            EnemyMove.jumpKick => 0.28,
-            EnemyMove.melee => enemy.ed.windup,
-          };
+          final windupDur = _enemyWindupDuration(enemy);
           if (enemy.stateTime >= windupDur) {
             _beginEnemyMoveExecution(enemy);
           }
@@ -2422,9 +2640,17 @@ class HarborBrawlGame extends FlameGame {
             final move = _ai.chooseAttack(enemy, player);
             if (move != null) {
               enemy.currentMove = move;
+              enemy.attacksStarted++;
+              enemy.perfectDodgeAwarded = false;
               enemy.setState(FighterState.windup);
               enemy.struck = false;
               enemy.aiCooldown = _ai.rollCooldown(enemy);
+              final defType = defenseTypeForMove(move);
+              if (defType == AttackDefenseType.counterOnly) {
+                _sfx('telegraph_counter.mp3', volume: 0.72);
+              } else if (defType == AttackDefenseType.dodgeOnly) {
+                _sfx('telegraph_dodge.mp3', volume: 0.76);
+              }
               tokens++;
             }
           }
@@ -2432,6 +2658,7 @@ class HarborBrawlGame extends FlameGame {
         case FighterState.run:
         case FighterState.dash:
         case FighterState.guard:
+        case FighterState.counter:
         case FighterState.jump:
         case FighterState.special:
         case FighterState.energy:
@@ -2446,8 +2673,21 @@ class HarborBrawlGame extends FlameGame {
     }
   }
 
+  double _enemyWindupDuration(Fighter enemy) {
+    return switch (enemy.currentMove) {
+      EnemyMove.meteorSlam => 0.62,
+      EnemyMove.kingpinRush => 0.62,
+      EnemyMove.unblockableSmash => 0.68,
+      EnemyMove.counterStrike => 0.60,
+      EnemyMove.plasmaShot || EnemyMove.twinOrbs => 0.42,
+      EnemyMove.jumpKick => 0.56,
+      EnemyMove.melee => enemy.ed.windup,
+    };
+  }
+
   void _beginEnemyMoveExecution(Fighter enemy) {
     enemy.struck = false;
+    enemy.perfectDodgeAwarded = false;
     switch (enemy.currentMove) {
       case EnemyMove.meteorSlam:
         enemy.setState(FighterState.bossLeap);
@@ -2471,6 +2711,17 @@ class HarborBrawlGame extends FlameGame {
         enemy.vx = enemy.facing * 540;
         enemy.afterimageTimer = 0;
         _sfx('whoosh.wav', volume: 0.55);
+
+      case EnemyMove.counterStrike:
+        enemy.setState(FighterState.attack);
+        enemy.vx = enemy.facing * 240;
+        _sfx('whoosh.wav', volume: 0.42);
+
+      case EnemyMove.unblockableSmash:
+        enemy.setState(FighterState.attack);
+        enemy.vx = enemy.facing * 330;
+        enemy.afterimageTimer = 0;
+        _sfx('whoosh.wav', volume: 0.50);
 
       case EnemyMove.plasmaShot:
       case EnemyMove.twinOrbs:
@@ -2545,7 +2796,13 @@ class HarborBrawlGame extends FlameGame {
               (player.y - enemy.y).abs() <= 32) {
             enemy.struck = true;
             final dmg = (14 * difficulty.enemyDamageScale).round();
-            _damagePlayer(dmg, enemy.x, true, attacker: enemy);
+            _damagePlayer(
+              dmg,
+              enemy.x,
+              true,
+              attacker: enemy,
+              defenseType: AttackDefenseType.counterOnly,
+            );
           }
         }
         if (enemy.z <= 0 && enemy.stateTime >= 0.44) {
@@ -2563,31 +2820,109 @@ class HarborBrawlGame extends FlameGame {
           enemy.afterimageTimer = 0.06;
           _fxBack.add(
             AfterimageVfx(
-              sprite: sprites.punch,
+              sprite: sprites.swingFrames[3],
               x: enemy.x,
               y: enemy.y,
               z: 0,
               facing: enemy.facing,
               size: enemy.size,
               figureHeight: GameSprites.punchFigureHeight,
-              color: const Color(0xFFD85BFF),
-              alphaScale: 0.45,
+              color: const Color(0xFFFF385C),
+              alphaScale: 0.48,
               life: 0.24,
             ),
           );
         }
         if (!enemy.struck &&
             (player.x - enemy.x).abs() <= 96 &&
-            (player.y - enemy.y).abs() <= 36 &&
-            player.z < 60) {
-          enemy.struck = true;
-          final dmg = (22 * difficulty.enemyDamageScale).round();
-          _damagePlayer(dmg, enemy.x, true, attacker: enemy);
+            (player.y - enemy.y).abs() <= 36) {
+          if (player.z >= 60) {
+            _triggerPerfectDodge(enemy);
+          } else {
+            enemy.struck = true;
+            final dmg = (22 * difficulty.enemyDamageScale).round();
+            _damagePlayer(
+              dmg,
+              enemy.x,
+              true,
+              attacker: enemy,
+              defenseType: AttackDefenseType.dodgeOnly,
+            );
+          }
         }
         if (enemy.stateTime >= 0.48) {
           enemy.vx = 0;
           enemy.setState(FighterState.idle);
           enemy.aiCooldown = _ai.rollCooldown(enemy);
+        }
+
+      case EnemyMove.counterStrike:
+        enemy.x = _clampToView(enemy.x + enemy.vx * step, 36);
+        enemy.vx *= math.exp(-6.2 * step);
+        if (!enemy.struck && enemy.stateTime >= 0.06) {
+          enemy.struck = true;
+          _executeEnemySpecialMelee(
+            enemy,
+            defenseType: AttackDefenseType.counterOnly,
+            damageScale: 1.35,
+            extraReach: 20,
+            arcColor: _gold,
+            heavy: true,
+          );
+        }
+        if (enemy.stateTime >= 0.06 + enemy.ed.recovery + 0.08) {
+          enemy.vx = 0;
+          enemy.setState(FighterState.idle);
+          enemy.aiCooldown = _ai.rollCooldown(enemy);
+        }
+
+      case EnemyMove.unblockableSmash:
+        enemy.x = _clampToView(enemy.x + enemy.vx * step, 36);
+        enemy.vx *= math.exp(-5.0 * step);
+        enemy.afterimageTimer -= step;
+        if (enemy.afterimageTimer <= 0 && enemy.stateTime < 0.22) {
+          enemy.afterimageTimer = 0.06;
+          _fxBack.add(
+            AfterimageVfx(
+              sprite: sprites.swingFrames[2],
+              x: enemy.x,
+              y: enemy.y,
+              z: 0,
+              facing: enemy.facing,
+              size: enemy.size,
+              figureHeight: GameSprites.punchFigureHeight,
+              color: const Color(0xFFFF2E55),
+              alphaScale: 0.44,
+              life: 0.22,
+            ),
+          );
+        }
+        if (!enemy.struck && enemy.stateTime >= 0.07) {
+          enemy.struck = true;
+          _fxBack.add(
+            GroundRingVfx(
+              x: enemy.x + enemy.facing * (34 * enemy.size),
+              y: enemy.y,
+              startRadius: 16,
+              endRadius: 112 * enemy.size,
+              color: const Color(0xFFFF2E55),
+              thickness: 6,
+              life: 0.34,
+            ),
+          );
+          _executeEnemySpecialMelee(
+            enemy,
+            defenseType: AttackDefenseType.dodgeOnly,
+            damageScale: 1.55,
+            extraReach: 28,
+            arcColor: const Color(0xFFFF385C),
+            heavy: true,
+          );
+        }
+        if (enemy.stateTime >= 0.07 + enemy.ed.recovery + 0.14) {
+          enemy.vx = 0;
+          enemy.setState(FighterState.idle);
+          enemy.aiCooldown = _ai.rollCooldown(enemy) + 0.20;
         }
 
       case EnemyMove.plasmaShot:
@@ -2659,6 +2994,57 @@ class HarborBrawlGame extends FlameGame {
       _damagePlayer(dmg, enemy.x, enemy.ed.heavy, attacker: enemy);
     } else if (inRange) {
       _spawnDust(p.x, p.y, 1);
+    }
+  }
+
+  void _executeEnemySpecialMelee(
+    Fighter enemy, {
+    required AttackDefenseType defenseType,
+    required double damageScale,
+    required double extraReach,
+    required Color arcColor,
+    required bool heavy,
+  }) {
+    _sfx('whoosh.wav', volume: 0.42);
+    final depth = depthScaleAt(enemy.y);
+    _fxFront.add(
+      SwingArcVfx(
+        x: enemy.x + enemy.facing * (34 * enemy.size),
+        y: enemy.y - 108 * enemy.size * depth,
+        facing: enemy.facing,
+        radius: (enemy.isBoss ? 88 : 70) * enemy.size,
+        color: arcColor,
+        thickness: enemy.isBoss ? 16 : 13,
+        life: 0.19,
+      ),
+    );
+    final p = player;
+    final dx = (p.x - enemy.x).abs();
+    final dy = (p.y - enemy.y).abs();
+    final maxReach = enemy.ed.reach + extraReach + enemy.size * 9;
+    final inRange = dx <= maxReach && dy <= 34 + enemy.size * 8;
+    if (p.hp <= 0 ||
+        p.state == FighterState.special ||
+        p.state == FighterState.down) {
+      return;
+    }
+    if (defenseType == AttackDefenseType.dodgeOnly &&
+        ((p.state == FighterState.dash && dx <= maxReach + 96 && dy <= 56) ||
+            (inRange && p.z >= 52))) {
+      _triggerPerfectDodge(enemy);
+      return;
+    }
+    if (!inRange) return;
+    if (p.z < 62) {
+      final dmg =
+          (enemy.ed.damage * damageScale * difficulty.enemyDamageScale).round();
+      _damagePlayer(
+        dmg,
+        enemy.x,
+        heavy,
+        attacker: enemy,
+        defenseType: defenseType,
+      );
     }
   }
 
@@ -3679,6 +4065,61 @@ class HarborBrawlGame extends FlameGame {
     );
   }
 
+  _Frame _uppercutFrame(int index, {double bob = 0}) {
+    final frames = sprites.uppercutFrames;
+    return _Frame(
+      frames[index.clamp(0, frames.length - 1)],
+      GameSprites.punchFigureHeight,
+      GameSprites.actionWidth,
+      GameSprites.uppercutHeight,
+      bob: bob,
+    );
+  }
+
+  _Frame _swingFrame(int index, {double bob = 0}) {
+    final frames = sprites.swingFrames;
+    return _Frame(
+      frames[index.clamp(0, frames.length - 1)],
+      GameSprites.punchFigureHeight,
+      GameSprites.actionWidth,
+      GameSprites.actionHeight,
+      bob: bob,
+    );
+  }
+
+  _Frame _guardFrame(int index, {double bob = 0}) {
+    final frames = sprites.guardFrames;
+    return _Frame(
+      frames[index.clamp(0, frames.length - 1)],
+      GameSprites.readyFigureHeight,
+      GameSprites.actionWidth,
+      GameSprites.actionHeight,
+      bob: bob,
+    );
+  }
+
+  _Frame _counterFrame(int index, {double bob = 0}) {
+    final frames = sprites.counterFrames;
+    return _Frame(
+      frames[index.clamp(0, frames.length - 1)],
+      GameSprites.punchFigureHeight,
+      GameSprites.actionWidth,
+      GameSprites.actionHeight,
+      bob: bob,
+    );
+  }
+
+  _Frame _jumpKickFrame(int index, {double bob = 0}) {
+    final frames = sprites.jumpKickFrames;
+    return _Frame(
+      frames[index.clamp(0, frames.length - 1)],
+      GameSprites.jumpFigureHeight,
+      GameSprites.actionWidth,
+      GameSprites.actionHeight,
+      bob: bob,
+    );
+  }
+
   _Frame _frameFor(Fighter f) {
     final S = sprites;
     switch (f.state) {
@@ -3691,12 +4132,23 @@ class HarborBrawlGame extends FlameGame {
           bob: math.sin(f.animTime * 3.1 + (f.isPlayer ? 0 : 1.3)) * 1.3,
         );
       case FighterState.guard:
-        return _Frame(
-          S.ready,
-          GameSprites.readyFigureHeight,
-          GameSprites.actionWidth,
-          GameSprites.actionHeight,
-        );
+        if (f.guardHitTimer > 0) {
+          return _guardFrame(2); // Deep block impact brace recoil!
+        }
+        if (f.parryWindowTimer > 0) {
+          return _guardFrame(3); // Alert parry-ready flash poise!
+        }
+        return _guardFrame(f.stateTime < 0.055 ? 0 : 1);
+      case FighterState.counter:
+        final t = (f.stateTime / kCounterDuration).clamp(0.0, 0.999);
+        final idx = t < 0.14
+            ? 0
+            : (t < 0.28
+                ? 1
+                : (t < 0.42
+                    ? 2
+                    : (t < 0.72 ? 3 : (t < 0.88 ? 4 : 5))));
+        return _counterFrame(idx);
       case FighterState.dash:
         return _Frame(
           S.runFrames[6],
@@ -3755,10 +4207,12 @@ class HarborBrawlGame extends FlameGame {
           );
         }
         if (f.airAttackUsed) {
-          final airIdx = f.airAttackTimer < kAirAttackActiveAt * 0.65
-              ? 2
-              : (f.airAttackTimer < kAirAttackActiveAt + 0.08 ? 4 : 5);
-          return _punchFrame(airIdx);
+          final airIdx = f.airAttackTimer < kAirAttackActiveAt * 0.55
+              ? 0
+              : (f.airAttackTimer < kAirAttackActiveAt
+                  ? 1
+                  : (f.airAttackTimer < kAirAttackActiveAt + 0.22 ? 2 : 3));
+          return _jumpKickFrame(airIdx);
         }
         // Physics-synced 8-frame flight arc across frames 2..9:
         // takeoff crouch -> launch -> rising leap -> rising tuck -> apex tuck
@@ -3789,6 +4243,26 @@ class HarborBrawlGame extends FlameGame {
       case FighterState.attack:
         if (f.isPlayer) {
           final spec = f.activeAttackSpec ?? kAttackChain[f.attackStep];
+          if (spec.tag == 'left_uppercut' || spec.tag == 'uppercut') {
+            if (f.stateTime < spec.activeAt) {
+              final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
+              return _uppercutFrame(pre < 0.52 ? 1 : 2);
+            }
+            final postDur = math.max(0.08, spec.duration - spec.activeAt);
+            final post =
+                ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
+            return _uppercutFrame(post < 0.48 ? 3 : (post < 0.78 ? 4 : 5));
+          }
+          if (spec.tag == 'right_swing' || spec.tag == 'blitz') {
+            if (f.stateTime < spec.activeAt) {
+              final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
+              return _swingFrame(pre < 0.52 ? 1 : 2);
+            }
+            final postDur = math.max(0.08, spec.duration - spec.activeAt);
+            final post =
+                ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
+            return _swingFrame(post < 0.42 ? 3 : (post < 0.76 ? 4 : 5));
+          }
           if (f.stateTime < spec.activeAt) {
             // Instant responsive launch through Coil -> Aim -> Explosive Drive.
             final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
@@ -3811,11 +4285,16 @@ class HarborBrawlGame extends FlameGame {
           return _energyFrame(f.facing, armIndex, frameIdx);
         }
         if (f.currentMove == EnemyMove.jumpKick && f.z > 6) {
-          // Flying kick: rising leap pose ascending, descent brace dropping.
-          return _spriteFrame(
-            S.jumpFrames[f.vz > 0 ? 4 : 8],
-            GameSprites.jumpFigureHeight,
-          );
+          // Real flying jump kick silhouette for Neon Strikers!
+          return _jumpKickFrame(f.stateTime < 0.08 ? 1 : 2);
+        }
+        if (f.currentMove == EnemyMove.counterStrike ||
+            f.currentMove == EnemyMove.unblockableSmash ||
+            f.currentMove == EnemyMove.kingpinRush) {
+          if (f.stateTime < 0.06) return _swingFrame(2);
+          final sp = ((f.stateTime - 0.06) / math.max(0.12, f.ed.recovery))
+              .clamp(0.0, 0.999);
+          return _swingFrame(sp < 0.42 ? 3 : (sp < 0.76 ? 4 : 5));
         }
         if (f.stateTime < 0.05) {
           return _punchFrame(3);
@@ -3844,6 +4323,12 @@ class HarborBrawlGame extends FlameGame {
         if (!f.isPlayer && f.currentMove == EnemyMove.meteorSlam) {
           return _spriteFrame(S.jumpFrames[2], GameSprites.jumpFigureHeight,
               bob: math.sin(f.animTime * 42) * 1.4);
+        }
+        if (!f.isPlayer &&
+            (f.currentMove == EnemyMove.counterStrike ||
+                f.currentMove == EnemyMove.unblockableSmash ||
+                f.currentMove == EnemyMove.kingpinRush)) {
+          return _swingFrame(1, bob: math.sin(f.animTime * 46) * 1.6);
         }
         return _Frame(
           S.windup,
@@ -3950,13 +4435,73 @@ class HarborBrawlGame extends FlameGame {
       Paint()..color = Color.fromRGBO(0, 0, 0, 0.38 * (tumbling ? 0.72 : 1.0)),
     );
 
-    // Armored poise / projectile telegraph ring under winding-up enemies.
+    // Enemy telegraph rings & crimson danger lane beneath winding-up enemies.
     if (!f.isPlayer && f.state == FighterState.windup && f.hp > 0) {
+      final defType = f.currentMoveDefense;
       final isRanged =
           f.currentMove == EnemyMove.plasmaShot ||
           f.currentMove == EnemyMove.twinOrbs;
-      if (f.isArmored || isRanged) {
-        final ringPulse = 0.55 + 0.45 * math.sin(f.animTime * 28);
+      final ringPulse = 0.55 + 0.45 * math.sin(f.animTime * 30);
+
+      if (defType == AttackDefenseType.dodgeOnly) {
+        const crimson = Color(0xFFFF2E55);
+        final windupDur = _enemyWindupDuration(f);
+        final t = (f.stateTime / windupDur).clamp(0.0, 1.0);
+        // Crimson forward danger lane strip showing unblockable strike path!
+        final laneLen =
+            (f.currentMove == EnemyMove.kingpinRush ? 240.0 : 152.0) *
+            f.size *
+            depth;
+        final laneH = 44.0 * f.size * depth;
+        final laneRect = Rect.fromLTWH(
+          f.facing > 0 ? f.x : f.x - laneLen,
+          f.y - laneH * 0.5,
+          laneLen,
+          laneH,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(laneRect, const Radius.circular(12)),
+          Paint()
+            ..color = crimson.withValues(alpha: 0.16 + 0.22 * t)
+            ..blendMode = BlendMode.plus,
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(laneRect, const Radius.circular(12)),
+          Paint()
+            ..color = crimson.withValues(alpha: 0.65 * ringPulse)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 2.6
+            ..blendMode = BlendMode.plus,
+        );
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(f.x, f.y + 2),
+            width: (96 + 18 * t) * f.size * depth,
+            height: (26 + 6 * t) * f.size * depth,
+          ),
+          Paint()
+            ..color = crimson.withValues(alpha: 0.78 * ringPulse)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4.5
+            ..blendMode = BlendMode.plus,
+        );
+      } else if (defType == AttackDefenseType.counterOnly) {
+        final windupDur = _enemyWindupDuration(f);
+        final t = (f.stateTime / windupDur).clamp(0.0, 1.0);
+        // Golden contracting timing ring — tap Guard as it peaks!
+        canvas.drawOval(
+          Rect.fromCenter(
+            center: Offset(f.x, f.y + 2),
+            width: (132 - 42 * t) * f.size * depth,
+            height: (36 - 12 * t) * f.size * depth,
+          ),
+          Paint()
+            ..color = _gold.withValues(alpha: 0.78 * ringPulse)
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 4.2
+            ..blendMode = BlendMode.plus,
+        );
+      } else if (f.isArmored || isRanged) {
         final color = isRanged
             ? _enemyPlasmaHot
             : (f.enraged ? const Color(0xFFFF4A8D) : _gold);
@@ -3975,21 +4520,30 @@ class HarborBrawlGame extends FlameGame {
       }
     }
 
-    // Active Guard / Perfect Parry energy barrier around ROCK.
-    if (f.isPlayer && f.state == FighterState.guard) {
+    // Active Guard / Perfect Parry / Counter energy aura around ROCK.
+    if (f.isPlayer &&
+        (f.state == FighterState.guard || f.state == FighterState.counter)) {
+      final isCounter = f.state == FighterState.counter;
       final isParryActive = f.parryWindowTimer > 0;
-      final shieldColor = isParryActive ? _gold : _cyanHot;
+      final isBrace = f.guardHitTimer > 0;
+      final shieldColor = isCounter
+          ? _gold
+          : (isParryActive ? _gold : _cyanHot);
       final shieldY = f.y - 102 * depth;
       canvas.drawOval(
         Rect.fromCenter(
-          center: Offset(f.x + f.facing * 14, shieldY),
-          width: 68 * depth,
-          height: 126 * depth,
+          center: Offset(f.x + f.facing * (isCounter ? 24 : 14), shieldY),
+          width: (isBrace ? 76 : 68) * depth,
+          height: (isBrace ? 116 : 126) * depth,
         ),
         Paint()
-          ..color = shieldColor.withValues(alpha: isParryActive ? 0.48 : 0.24)
+          ..color = shieldColor.withValues(
+            alpha: isCounter
+                ? 0.55
+                : (isParryActive ? 0.52 : (isBrace ? 0.44 : 0.26)),
+          )
           ..style = PaintingStyle.stroke
-          ..strokeWidth = isParryActive ? 4.0 : 2.5
+          ..strokeWidth = (isCounter || isParryActive || isBrace) ? 4.2 : 2.5
           ..blendMode = BlendMode.plus,
       );
     }
@@ -4079,6 +4633,62 @@ class HarborBrawlGame extends FlameGame {
       overridePaint: paint,
     );
     canvas.restore();
+
+    // Clear visual telegraph badges & glints above Counter-Only / Dodge-Only enemies!
+    if (!f.isPlayer && f.state == FighterState.windup && f.hp > 0) {
+      final defType = f.currentMoveDefense;
+      if (defType == AttackDefenseType.counterOnly ||
+          defType == AttackDefenseType.dodgeOnly) {
+        final windupDur = _enemyWindupDuration(f);
+        final t = (f.stateTime / windupDur).clamp(0.0, 1.0);
+        final isDodge = defType == AttackDefenseType.dodgeOnly;
+        final badgeColor = isDodge ? const Color(0xFFFF385C) : _gold;
+        final headY = f.y - f.z - kBaseFighterHeight * f.size * depth;
+        final glintX = f.x + f.facing * (24 * f.size * depth);
+        final glintY = f.y - f.z - 118 * f.size * depth;
+
+        // Sharp 4-point glint star on the enemy's fist/chest swelling toward impact!
+        final r = (18 + 26 * Curves.easeOutCubic.transform(t)) * depth;
+        final flare = Path()
+          ..moveTo(glintX - r, glintY)
+          ..lineTo(glintX, glintY - r * 0.22)
+          ..lineTo(glintX + r, glintY)
+          ..lineTo(glintX, glintY + r * 0.22)
+          ..close()
+          ..moveTo(glintX, glintY - r)
+          ..lineTo(glintX + r * 0.22, glintY)
+          ..lineTo(glintX, glintY + r)
+          ..lineTo(glintX - r * 0.22, glintY)
+          ..close();
+        canvas.drawPath(
+          flare,
+          Paint()
+            ..color = badgeColor.withValues(alpha: 0.72 + 0.28 * t)
+            ..blendMode = BlendMode.plus,
+        );
+        canvas.drawCircle(
+          Offset(glintX, glintY),
+          6.5 * depth * (0.7 + 0.5 * t),
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.92)
+            ..blendMode = BlendMode.plus,
+        );
+
+        // Bold overhead telegraph callout ("COUNTER!" in gold or "! DODGE !" in crimson).
+        final pulse = 0.94 + 0.14 * math.sin(f.animTime * 34);
+        paintArcadeText(
+          canvas,
+          isDodge ? '! DODGE !' : 'COUNTER!',
+          Offset(f.x, headY - 22 * depth),
+          fontSize: 13.5,
+          color: badgeColor,
+          stroke: const Color(0xFF090A12),
+          strokeWidth: 4.5,
+          scale: pulse,
+          fontFamily: 'PressStart',
+        );
+      }
+    }
 
     // Orbiting dizzy stars when an enemy is Perfect-Parry stunned!
     if (!f.isPlayer && f.state == FighterState.stunned && f.hp > 0) {

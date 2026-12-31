@@ -103,7 +103,22 @@ Map<String, Object?> runTacticalBot(
         input.queueJump();
       }
 
-      // 3. Perfect Parry imminent enemy bolts or close windups!
+      // 3. React cleanly to Crimson Dodge-Only attacks (Dash/Jump!) vs
+      //    Gold Counter-Only / normal attacks & enemy bolts (Parry/Counter!).
+      Fighter? imminentDodgeOnly;
+      for (final e in game.enemies) {
+        if (e.hp <= 0 || e.currentMoveDefense != AttackDefenseType.dodgeOnly) {
+          continue;
+        }
+        final close = (e.x - p.x).abs() < e.ed.reach + 95 &&
+            (e.y - p.y).abs() < 42;
+        if (close &&
+            ((e.state == FighterState.windup && e.stateTime >= 0.36) ||
+                e.state == FighterState.attack)) {
+          imminentDodgeOnly = e;
+          break;
+        }
+      }
       final imminentBolt = game.bolts.any(
         (b) =>
             !b.fromPlayer &&
@@ -112,16 +127,29 @@ Map<String, Object?> runTacticalBot(
             (b.x - p.x).abs() < 95 &&
             ((b.x - p.x) * b.vx < 0),
       );
-      final imminentMelee = game.enemies.any(
-        (e) =>
-            e.hp > 0 &&
-            e.state == FighterState.windup &&
-            e.stateTime >= e.ed.windup - 0.12 &&
-            (e.x - p.x).abs() < e.ed.reach + 18 &&
-            (e.y - p.y).abs() < 34,
-      );
+      final imminentParryable = game.enemies.any((e) {
+        if (e.hp <= 0 || e.state != FighterState.windup) return false;
+        if (e.currentMoveDefense == AttackDefenseType.dodgeOnly) return false;
+        final wDur = switch (e.currentMove) {
+          EnemyMove.counterStrike => 0.60,
+          EnemyMove.jumpKick => 0.56,
+          _ => e.ed.windup,
+        };
+        return e.stateTime >= wDur - 0.14 &&
+            (e.x - p.x).abs() < e.ed.reach + 42 &&
+            (e.y - p.y).abs() < 38;
+      });
 
-      if (imminentBolt || imminentMelee) {
+      if (imminentDodgeOnly != null) {
+        final awayDir = p.x >= imminentDodgeOnly.x ? 1 : -1;
+        if (p.dashCooldown <= 0) {
+          input.queueDash(awayDir);
+        } else if (p.z == 0) {
+          input.queueJump();
+        } else {
+          input.stickX = awayDir * 0.95;
+        }
+      } else if (imminentBolt || imminentParryable) {
         input.setGuard(true);
       } else if (game.awaitingAdvance) {
         input.stickX = 1.0;
@@ -148,7 +176,8 @@ Map<String, Object?> runTacticalBot(
           input.stickX = dx.abs() > 10 ? dx.sign * 0.95 : 0;
           input.stickY = dy.abs() > 6 ? dy.sign * 0.9 : 0;
         } else {
-          // 5. Engage priority target.
+          // 5. Engage priority target (explicitly steering toward target since
+          //    auto-aim is disabled!).
           Fighter? target;
           var bestScore = double.infinity;
           for (final e in game.enemies) {
@@ -180,6 +209,8 @@ Map<String, Object?> runTacticalBot(
               input.stickX = dx.sign * 0.5;
               input.queueEnergy();
             } else if (dy.abs() <= 18 && dx.abs() <= 118 && dx.abs() >= 28) {
+              // Explicitly face the target before punching (no auto-aim).
+              if (dx.abs() > 4) input.stickX = dx.sign * 0.5;
               input.queueAttack();
             } else {
               final desiredX = target.x - dx.sign * 72;

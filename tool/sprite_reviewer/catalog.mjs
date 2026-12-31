@@ -370,6 +370,11 @@ export function buildSpriteCatalog(workspaceRoot) {
   const figShoot = spConst.energyCastFigureHeight ?? 359;
 
   const punchFiles = findSequence(workspaceRoot, 'assets/images/hero', 'punch');
+  const uppercutFiles = findSequence(workspaceRoot, 'assets/images/hero', 'uppercut');
+  const swingFiles = findSequence(workspaceRoot, 'assets/images/hero', 'swing');
+  const guardFiles = findSequence(workspaceRoot, 'assets/images/hero', 'guard');
+  const counterFiles = findSequence(workspaceRoot, 'assets/images/hero', 'counter');
+  const jumpKickFiles = findSequence(workspaceRoot, 'assets/images/hero', 'jump_kick');
   const walkStartFiles = findSequence(workspaceRoot, 'assets/images/hero', 'walk_start');
   const walkFiles = findSequence(workspaceRoot, 'assets/images/hero', 'walk');
   const runFiles = findSequence(workspaceRoot, 'assets/images/hero', 'run');
@@ -456,6 +461,42 @@ export function buildSpriteCatalog(workspaceRoot) {
     'Early Retraction',
     'Late Recovery',
   ];
+  const uppercutRoles = [
+    'Start Stance',
+    'Deep Dip / Coil',
+    'Rising Scoop Drive',
+    'Full Skyward Peak',
+    'Follow-Through',
+    'Late Recovery',
+  ];
+  const swingRoles = [
+    'Start Stance',
+    'Wide Haymaker Windup',
+    'Sweeping Hook Drive',
+    'Full Hook Impact',
+    'Heavy Follow-Through',
+    'Late Recovery',
+  ];
+  const guardRoles = [
+    'Guard Raise',
+    'Active High Guard',
+    'Block Impact Brace',
+    'Parry-Ready Poise',
+  ];
+  const counterRoles = [
+    'Parry-Ready Flash',
+    'Deflect Sweep',
+    'Coiled Counter Surge',
+    'Full Counter Smash',
+    'Counter Guard Recoil',
+    'Return to Stance',
+  ];
+  const jumpKickRoles = [
+    'Mid-Air Chamber',
+    'Kick Snap Launch',
+    'Full Flying Jump Kick',
+    'Kick Retract / Descent',
+  ];
 
   const defs = [
     // ---- CHARACTER ----
@@ -471,16 +512,16 @@ export function buildSpriteCatalog(workspaceRoot) {
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/sprites.dart',
       description:
-        'Canonical Idle / Start Stance (stance.png) and consistent Defensive Guard / Parry pose (ready.png).',
+        'Canonical Idle / Start Stance (stance.png) and Active Guard pose (ready.png).',
       frames: [
         { file: 'assets/images/hero/stance.png', role: 'Idle / Start Stance', figureHeight: figStance },
-        { file: 'assets/images/hero/ready.png', role: 'Defensive Guard / Parry', figureHeight: figReady },
+        { file: 'assets/images/hero/ready.png', role: 'Active High Guard', figureHeight: figReady },
       ],
     },
     {
       id: 'punch',
-      name: 'Punch Cycle',
-      shortName: `Punch (${punchFiles.length})`,
+      name: 'Combo 1 · Right Punch',
+      shortName: `1: R-Punch (${punchFiles.length})`,
       category: 'character',
       fps: 20,
       loop: true,
@@ -488,10 +529,95 @@ export function buildSpriteCatalog(workspaceRoot) {
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
-      description: `${punchFiles.length}-frame straight-cross punch cycle starting and returning cleanly to Idle / Start Stance (340x270, figureHeight ${figPunch}).`,
+      description: `${punchFiles.length}-frame Combo Hit 1 straight-cross Right Punch (340x270, figureHeight ${figPunch}).`,
       frames: punchFiles.map((file, i) => ({
         file,
         role: punchRoles[i] || `Punch ${i + 1}`,
+      })),
+    },
+    {
+      id: 'uppercut',
+      name: 'Combo 2 · Left Uppercut',
+      shortName: `2: Uppercut (${uppercutFiles.length})`,
+      category: 'character',
+      fps: 16,
+      loop: true,
+      figureHeight: figPunch,
+      tintGroup: 'character',
+      buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
+      sourceCode: 'lib/game/harbor_brawl_game.dart',
+      description: `${uppercutFiles.length}-frame Combo Hit 2 Left Uppercut on tall 340x340 headroom canvas (figureHeight ${figPunch}).`,
+      frames: uppercutFiles.map((file, i) => ({
+        file,
+        role: uppercutRoles[i] || `Uppercut ${i + 1}`,
+      })),
+    },
+    {
+      id: 'swing',
+      name: 'Combo 3 · Right Swing',
+      shortName: `3: R-Swing (${swingFiles.length})`,
+      category: 'character',
+      fps: 15,
+      loop: true,
+      figureHeight: figPunch,
+      tintGroup: 'character',
+      buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
+      sourceCode: 'lib/game/harbor_brawl_game.dart',
+      description: `${swingFiles.length}-frame Combo Hit 3 heavy Right Swing haymaker finisher (340x270, figureHeight ${figPunch}).`,
+      frames: swingFiles.map((file, i) => ({
+        file,
+        role: swingRoles[i] || `Swing ${i + 1}`,
+      })),
+    },
+    {
+      id: 'guard',
+      name: 'Blocking / Guard',
+      shortName: `Guard (${guardFiles.length})`,
+      category: 'character',
+      fps: 6,
+      loop: true,
+      figureHeight: figReady,
+      tintGroup: 'character',
+      buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
+      sourceCode: 'lib/game/harbor_brawl_game.dart',
+      description: `${guardFiles.length}-frame expressive Blocking / Guard poses: Raise, Active High Guard, Block Impact Brace, and Parry-Ready Flash Poise.`,
+      frames: guardFiles.map((file, i) => ({
+        file,
+        role: guardRoles[i] || `Guard ${i + 1}`,
+      })),
+    },
+    {
+      id: 'counter',
+      name: 'Parry Counter Strike',
+      shortName: `Counter (${counterFiles.length})`,
+      category: 'character',
+      fps: 16,
+      loop: true,
+      figureHeight: figPunch,
+      tintGroup: 'character',
+      buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
+      sourceCode: 'lib/game/harbor_brawl_game.dart',
+      description: `${counterFiles.length}-frame Parry Deflect -> Coiled Surge -> Explosive Counter Power Smash sequence (340x270).`,
+      frames: counterFiles.map((file, i) => ({
+        file,
+        role: counterRoles[i] || `Counter ${i + 1}`,
+      })),
+    },
+    {
+      id: 'jump_kick',
+      name: 'Flying Jump Kick',
+      shortName: `Jump Kick (${jumpKickFiles.length})`,
+      category: 'character',
+      fps: 12,
+      loop: true,
+      figureHeight: figJump,
+      tintGroup: 'character',
+      buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
+      sourceCode: 'lib/game/harbor_brawl_game.dart',
+      description: `${jumpKickFiles.length}-frame airborne Flying Jump Kick (Chamber -> Snap -> Full Flying Side Kick -> Retract).`,
+      frames: jumpKickFiles.map((file, i) => ({
+        file,
+        role: jumpKickRoles[i] || `Jump Kick ${i + 1}`,
       })),
     },
     {

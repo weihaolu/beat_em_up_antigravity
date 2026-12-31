@@ -58,6 +58,7 @@ class Fighter {
   double hitFlash = 0;
   double invuln = 0;
   double parryWindowTimer = 0;
+  double guardHitTimer = 0;
   double dashCooldown = 0;
   double afterimageTimer = 0;
 
@@ -77,6 +78,9 @@ class Fighter {
   AttackSpec? activeAttackSpec;
   bool comboQueued = false;
   bool attackHitDone = false;
+  bool counterHitDone = false;
+  Fighter? counterTarget;
+  AttackDefenseType counterSourceType = AttackDefenseType.normal;
   bool airAttackUsed = false;
   bool airAttackHitDone = false;
   double airAttackTimer = -1;
@@ -96,6 +100,8 @@ class Fighter {
   late int side;
   late double laneOffset;
   EnemyMove currentMove = EnemyMove.melee;
+  int attacksStarted = 0;
+  bool perfectDodgeAwarded = false;
   double aiCooldown = 0;
   double strafePhase = 0;
   bool struck = false;
@@ -109,6 +115,7 @@ class Fighter {
   double get size => isPlayer ? 1.0 : ed.size;
   double get bodyRadius => isPlayer ? 31.0 : 31.0 * ed.size;
   bool get isBoss => !isPlayer && ed.isBoss;
+  AttackDefenseType get currentMoveDefense => defenseTypeForMove(currentMove);
 
   bool get isArmored =>
       !isPlayer &&

@@ -142,19 +142,19 @@ class _PauseMovesSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = touch
         ? const [
-            ('JOYSTICK', 'MOVE · DOUBLE-FLICK LEFT/RIGHT TO RUN'),
-            ('J · PUNCH', '4-HIT COMBO / RUN + J FOR BLITZ'),
-            ('K · JUMP', 'LEAP SHOCKWAVES / AIR SMASH'),
-            ('U · PARRY', 'HOLD GUARD / TAP FOR PERFECT PARRY'),
-            ('SHF · DASH', 'STEP-DASH / DASH + J FOR BLITZ'),
+            ('JOYSTICK', 'MOVE & AIM · DOUBLE-FLICK LEFT/RIGHT TO RUN'),
+            ('J · PUNCH', 'RIGHT PUNCH → LEFT UPPERCUT → RIGHT SWING'),
+            ('K · JUMP', 'LEAP SHOCKWAVES / AIR FLYING KICK (K + J)'),
+            ('U · GUARD', 'HOLD BLOCK · TAP ON GOLD "COUNTER!" TO COUNTER'),
+            ('SHF · DASH', 'DODGE CRIMSON "! DODGE !" / DASH + J BLITZ'),
             ('I / L', 'PLASMA CHAIN (10 PIPS) / FLAME & BREAK'),
           ]
         : const [
-            ('WASD / ARROWS', 'MOVE · DOUBLE-TAP LEFT/RIGHT TO RUN'),
-            ('J (OR Z)', '4-HIT COMBO · RUN + J FOR BLITZ / +UP UPPERCUT'),
-            ('K (OR X)', 'JUMP + J IN AIR FOR FLYING SMASH'),
-            ('U (OR H)', 'HOLD GUARD · TAP JUST IN TIME TO PARRY/REFLECT'),
-            ('SHIFT / M', 'EVADE STEP-DASH · PRESS J FOR BLITZ PUNCH'),
+            ('WASD / ARROWS', 'MOVE & AIM · DOUBLE-TAP LEFT/RIGHT TO RUN'),
+            ('J (OR Z)', 'RIGHT PUNCH → LEFT UPPERCUT → RIGHT SWING'),
+            ('K (OR X)', 'JUMP + J IN AIR FOR FLYING JUMP KICK'),
+            ('U (OR H)', 'HOLD GUARD · TAP ON GOLD "COUNTER!" TO COUNTER'),
+            ('SHIFT / M', 'DODGE CRIMSON "! DODGE !" · PRESS J FOR BLITZ'),
             ('I / L', 'I: PLASMA BOLTS · L: FLAME (100%) / BREAK (50%)'),
           ];
     return Container(
@@ -282,22 +282,22 @@ class HowToPlayOverlay extends StatelessWidget {
                             accent: ArcadeColors.gold,
                             keys: ['J', 'K'],
                             bullets: [
-                              '4-hit punch combo; 4th hit bowls enemies into crowds!',
-                              'Hold UP on 4th hit for SKYWARD Uppercut air launcher.',
-                              'Jump (K) + J in mid-air for a crashing SMASH.',
+                              '3-hit combo: Right Punch → Left Uppercut → Right Swing finisher!',
+                              'Hold UP on 3rd hit for SKYWARD Uppercut launcher.',
+                              'Jump (K) + J in mid-air for a Flying Jump Kick!',
                             ],
                           ),
                         ),
                         SizedBox(width: 12),
                         Expanded(
                           child: _GuideCard(
-                            title: 'RUN, DASH & PARRY',
+                            title: 'COUNTER & DODGE',
                             accent: ArcadeColors.green,
                             keys: ['U', 'SHIFT'],
                             bullets: [
-                              'Double-tap Left/Right to RUN (press J for BLITZ!); SHIFT for evade-dash.',
-                              'Hold U to Guard (75% less damage).',
-                              'Tap U right on impact for PERFECT PARRY — stuns armor & reflects orbs!',
+                              'Gold "COUNTER!" glint: crushes hold-guard — tap U to launch a Counter Strike!',
+                              'Crimson "! DODGE !" flash: unblockable — evade with SHIFT Dash or Jump!',
+                              'Double-tap Left/Right to RUN (press J for BLITZ!); manual aim — no auto-turn.',
                             ],
                           ),
                         ),

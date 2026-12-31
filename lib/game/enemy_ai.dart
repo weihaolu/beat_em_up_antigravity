@@ -127,12 +127,15 @@ class EnemyAiDirector {
 
     final dx = (player.x - enemy.x).abs();
     final dy = (player.y - enemy.y).abs();
+    final inMeleeLane = dy <= 30 + enemy.size * 6;
+    final inMeleeReach =
+        dx >= 34 && dx <= enemy.ed.reach - 2 + enemy.size * 10;
 
     // 1. Kingpin Big Malik moveset (Phase 1 & Phase 2 Overdrive).
     if (enemy.isBoss) {
       if (enemy.enraged) {
-        // Phase 2: Meteor Leap Slam when mid/far away, Rush when lane-aligned,
-        // Twin Orbs from range, or crushing melee up close.
+        // Phase 2: Meteor Leap Slam (Dodge-Only), Kingpin Rush (Dodge-Only),
+        // Twin Orbs from range, or crushing Counter-Only / Dodge-Only melee!
         if (dx >= 170 && dx <= 390 && rng.nextDouble() < 0.45) {
           return EnemyMove.meteorSlam;
         }
@@ -143,14 +146,22 @@ class EnemyAiDirector {
           return EnemyMove.twinOrbs;
         }
       } else {
-        // Phase 1: occasional single/twin plasma pressure if player camps afar.
+        // Phase 1: occasional plasma pressure if player camps afar.
         if (dy <= 34 && dx >= 250 && dx <= 460 && rng.nextDouble() < 0.55) {
           return EnemyMove.plasmaShot;
         }
       }
+      if (inMeleeLane && inMeleeReach) {
+        if (enemy.attacksStarted == 0) return EnemyMove.counterStrike;
+        final roll = rng.nextDouble();
+        if (roll < 0.40) return EnemyMove.counterStrike;
+        if (roll < 0.72) return EnemyMove.unblockableSmash;
+        return EnemyMove.melee;
+      }
     }
 
-    // 2. Neon Striker specialist moveset: mid-range jump kick & long-range orb.
+    // 2. Neon Striker specialist moveset: mid-range Counter-Only flying kick,
+    // long-range plasma orb, and close Counter-Only flurry.
     if (enemy.ed.kind == EnemyKind.striker) {
       if (dy <= 26 && dx >= 148 && dx <= 248 && rng.nextDouble() < 0.62) {
         return EnemyMove.jumpKick;
@@ -158,13 +169,30 @@ class EnemyAiDirector {
       if (dy <= 30 && dx > 248 && dx <= 440) {
         return EnemyMove.plasmaShot;
       }
+      if (inMeleeLane && inMeleeReach) {
+        return rng.nextDouble() < 0.36
+            ? EnemyMove.counterStrike
+            : EnemyMove.melee;
+      }
     }
 
-    // 3. Standard close-quarters melee check.
-    final inMeleeLane = dy <= 30 + enemy.size * 6;
-    final inMeleeReach =
-        dx >= 34 && dx <= enemy.ed.reach - 2 + enemy.size * 10;
+    // 3. Dock Bruiser: mixes Counter-Only armored haymakers and Crimson
+    // Dodge-Only ground-breaker smashes (opens with a Counter-Only strike so
+    // the player gets an immediate parry opportunity on first engagement).
+    if (enemy.ed.kind == EnemyKind.bruiser && inMeleeLane && inMeleeReach) {
+      if (enemy.attacksStarted == 0) return EnemyMove.counterStrike;
+      final roll = rng.nextDouble();
+      if (roll < 0.42) return EnemyMove.unblockableSmash;
+      if (roll < 0.78) return EnemyMove.counterStrike;
+      return EnemyMove.melee;
+    }
+
+    // 4. Harbor Punk: standard close melee plus telegraphed Counter-Only punches
+    // so players learn the golden Counter indicator right from Wave 1.
     if (inMeleeLane && inMeleeReach) {
+      if (enemy.attacksStarted > 0 && rng.nextDouble() < 0.30) {
+        return EnemyMove.counterStrike;
+      }
       return EnemyMove.melee;
     }
     return null;

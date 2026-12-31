@@ -40,6 +40,7 @@ enum FighterState {
   run,
   dash,
   guard,
+  counter,
   jump,
   attack,
   special,
@@ -51,7 +52,42 @@ enum FighterState {
   down,
 }
 
-enum EnemyMove { melee, jumpKick, plasmaShot, kingpinRush, meteorSlam, twinOrbs }
+enum EnemyMove {
+  melee,
+  counterStrike,
+  unblockableSmash,
+  jumpKick,
+  plasmaShot,
+  kingpinRush,
+  meteorSlam,
+  twinOrbs,
+}
+
+/// How an incoming enemy attack interacts with ROCK's defensive tools.
+enum AttackDefenseType {
+  /// Standard attack: hold Guard absorbs 75%, Parry counters, Dash/Jump dodges.
+  normal,
+
+  /// Gold-telegraphed Counter-Only attack: crushes passive hold-Guard; must be
+  /// countered with timed Guard/Parry for huge counter damage + long stun!
+  counterOnly,
+
+  /// Crimson-telegraphed Dodge-Only attack: pierces BOTH Guard and Parry; must
+  /// be dodged with Step-Dash, Jump, or Z-lane sidestep!
+  dodgeOnly,
+}
+
+AttackDefenseType defenseTypeForMove(EnemyMove move) {
+  return switch (move) {
+    EnemyMove.counterStrike || EnemyMove.jumpKick => AttackDefenseType.counterOnly,
+    EnemyMove.unblockableSmash ||
+    EnemyMove.kingpinRush ||
+    EnemyMove.meteorSlam => AttackDefenseType.dodgeOnly,
+    EnemyMove.melee ||
+    EnemyMove.plasmaShot ||
+    EnemyMove.twinOrbs => AttackDefenseType.normal,
+  };
+}
 
 class EnemyDef {
   const EnemyDef({

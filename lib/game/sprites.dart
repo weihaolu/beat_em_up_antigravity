@@ -12,7 +12,12 @@ class GameSprites {
     required this.ready,
     required this.windup,
     required this.punch,
+    required this.guardFrames,
     required this.punchFrames,
+    required this.uppercutFrames,
+    required this.swingFrames,
+    required this.counterFrames,
+    required this.jumpKickFrames,
     required this.walkStart,
     required this.walkFrames,
     required this.runFrames,
@@ -38,10 +43,24 @@ class GameSprites {
   final Sprite windup;
   final Sprite punch;
 
-  /// Smooth 8-frame straight-cross punch cycle: start stance, coil, aim/windup,
-  /// explosive drive, full impact extension, follow-through, early retraction,
-  /// and late recovery back to stance.
+  /// 4-frame expressive Blocking / Guard set: guard raise, active high guard,
+  /// block-impact brace recoil, and parry-ready flash poise.
+  final List<Sprite> guardFrames;
+
+  /// Smooth 8-frame Right Punch (Hit 1) straight-cross cycle.
   final List<Sprite> punchFrames;
+
+  /// 6-frame Left Uppercut (Hit 2 & Skyward launcher) on a tall 340x340 canvas.
+  final List<Sprite> uppercutFrames;
+
+  /// 6-frame heavy Right Swing / Haymaker Finisher (Hit 3 & Dash Blitz).
+  final List<Sprite> swingFrames;
+
+  /// 6-frame Parry Deflect -> Explosive Counter Strike sequence.
+  final List<Sprite> counterFrames;
+
+  /// 4-frame Airborne Flying Jump Kick sequence.
+  final List<Sprite> jumpKickFrames;
 
   /// Full 8-frame guard-drop + first-step intro into the walk loop (facing right).
   final List<Sprite> walkStart;
@@ -131,6 +150,7 @@ class GameSprites {
 
   static const double actionWidth = 340;
   static const double actionHeight = 270;
+  static const double uppercutHeight = 340;
   static const double walkWidth = 256;
   static const double walkHeight = 260;
   static const double runWidth = 300;
@@ -144,8 +164,12 @@ class GameSprites {
     final results = await Future.wait<Sprite>([
       s('street_bg.jpg'),
       s('hero/stance.png'),
-      s('hero/ready.png'),
+      for (var i = 0; i < 4; i++) s('hero/guard_${two(i)}.png'),
       for (var i = 0; i < 8; i++) s('hero/punch_${two(i)}.png'),
+      for (var i = 0; i < 6; i++) s('hero/uppercut_${two(i)}.png'),
+      for (var i = 0; i < 6; i++) s('hero/swing_${two(i)}.png'),
+      for (var i = 0; i < 6; i++) s('hero/counter_${two(i)}.png'),
+      for (var i = 0; i < 4; i++) s('hero/jump_kick_${two(i)}.png'),
       for (var i = 0; i < 8; i++) s('hero/walk_start_${two(i)}.png'),
       for (var i = 0; i < 12; i++) s('hero/walk_${two(i)}.png'),
       for (var i = 0; i < 12; i++) s('hero/run_${two(i)}.png'),
@@ -176,8 +200,13 @@ class GameSprites {
 
     final background = results[k++];
     final stance = results[k++];
-    final ready = results[k++];
+    final guardFrames = take(4);
+    final ready = guardFrames[1];
     final punchFrames = take(8);
+    final uppercutFrames = take(6);
+    final swingFrames = take(6);
+    final counterFrames = take(6);
+    final jumpKickFrames = take(4);
     final windup = punchFrames[2];
     final punch = punchFrames[4];
     final walkStart = take(8);
@@ -206,7 +235,12 @@ class GameSprites {
       ready: ready,
       windup: windup,
       punch: punch,
+      guardFrames: guardFrames,
       punchFrames: punchFrames,
+      uppercutFrames: uppercutFrames,
+      swingFrames: swingFrames,
+      counterFrames: counterFrames,
+      jumpKickFrames: jumpKickFrames,
       walkStart: walkStart,
       walkFrames: walkFrames,
       runFrames: runFrames,

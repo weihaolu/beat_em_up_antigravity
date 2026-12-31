@@ -10,6 +10,11 @@ class SoundService {
 
   static const List<String> sfxFiles = [
     'boss.wav',
+    'energy_blast.mp3',
+    'energy_charge.mp3',
+    'energy_enemy_blast.mp3',
+    'energy_hit.mp3',
+    'energy_reflect.mp3',
     'gameover.wav',
     'hit_heavy.wav',
     'hit_light.wav',
@@ -24,6 +29,8 @@ class SoundService {
     'special.wav',
     'start.wav',
     'tape.wav',
+    'telegraph_counter.mp3',
+    'telegraph_dodge.mp3',
     'victory.wav',
     'whoosh.wav',
   ];

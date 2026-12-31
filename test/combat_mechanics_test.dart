@@ -46,31 +46,38 @@ Fighter _enemy(EnemyDef def, double x, double y, {double cooldown = 99}) {
 
 void main() {
   testWidgets(
-    '4-hit combo finisher bowls primary target into a second enemy and refills +1 Plasma',
+    '3-hit combo (Right Punch -> Left Uppercut -> Right Swing) bowls primary target and refills +1 Plasma',
     (tester) async {
       final game = await launchHarborGame(tester);
       _enterActive(game);
       _clearArena(game);
+      game.player.facing = 1;
 
       game.plasma.spend();
       expect(game.plasma.charges, game.plasma.maxCharges - 1);
 
-      // Give front target enough HP to survive hits 1-3 and get launched on hit 4!
+      // Give front target enough HP to survive hits 1-2 and get bowled on hit 3!
       final front = _enemy(EnemyDefs.bruiser, 580, 640);
       final rear = _enemy(EnemyDefs.punk, 670, 640);
       game.enemies.addAll([front, rear]);
 
+      final seenTags = <String>[];
       for (var i = 0; i < 30; i++) {
         game.input.queueAttack();
         simulate(game, 0.05);
+        final tag = game.player.activeAttackSpec?.tag;
+        if (tag != null && (seenTags.isEmpty || seenTags.last != tag)) {
+          seenTags.add(tag);
+        }
         if (front.state == FighterState.down) break;
       }
 
+      expect(seenTags, ['right_punch', 'left_uppercut', 'right_swing']);
       expect(front.state, FighterState.down);
       expect(
         game.plasma.charges,
         game.plasma.maxCharges,
-        reason: 'landing the 4th-hit finisher grants +1 Plasma charge',
+        reason: 'landing the Right Swing finisher grants +1 Plasma charge',
       );
 
       // Let the flying bruiser bowl through the punk standing behind him!
@@ -85,19 +92,20 @@ void main() {
     },
   );
 
-  testWidgets('holding UP on the 4th hit triggers SKYWARD Rising Uppercut', (
+  testWidgets('holding UP on the 3rd hit triggers SKYWARD Rising Uppercut', (
     tester,
   ) async {
     final game = await launchHarborGame(tester);
     _enterActive(game);
     _clearArena(game);
+    game.player.facing = 1;
 
     final target = _enemy(EnemyDefs.bruiser, 576, 640);
     game.enemies.add(target);
 
     game.input.up = true;
     for (var i = 0; i < 30; i++) {
-      // Keep ROCK aligned on the lane while chaining to hit 4.
+      // Keep ROCK aligned on the lane while chaining to hit 3.
       game.player.y = 640;
       game.input.queueAttack();
       simulate(game, 0.05);
@@ -136,7 +144,12 @@ void main() {
       _enterActive(game);
       _clearArena(game);
 
+      expect(game.sprites.guardFrames.length, 4);
       expect(game.sprites.punchFrames.length, 8);
+      expect(game.sprites.uppercutFrames.length, 6);
+      expect(game.sprites.swingFrames.length, 6);
+      expect(game.sprites.counterFrames.length, 6);
+      expect(game.sprites.jumpKickFrames.length, 4);
       expect(game.sprites.walkStart.length, 8);
       expect(game.sprites.walkFrames.length, 12);
       expect(game.sprites.runFrames.length, 12);
@@ -199,7 +212,7 @@ void main() {
   );
 
   testWidgets(
-    'Perfect Parry negates an armored Bruiser strike, stuns him, and grants Rage + Plasma',
+    'Perfect Parry counters an armored Bruiser Counter-Only strike with Counter animation, damage, stun, Rage + Plasma',
     (tester) async {
       final game = await launchHarborGame(tester);
       _enterActive(game);
@@ -209,22 +222,137 @@ void main() {
       final bruiser = _enemy(EnemyDefs.bruiser, 572, 640, cooldown: 0);
       game.enemies.add(bruiser);
 
-      // Step into windup.
+      // Step into windup (Bruiser opens with Gold Counter-Only counterStrike).
       simulate(game, 0.05);
       expect(bruiser.state, FighterState.windup);
+      expect(bruiser.currentMoveDefense, AttackDefenseType.counterOnly);
       expect(bruiser.isArmored, isTrue);
 
-      // Advance close to impact, then tap Guard for Perfect Parry!
-      simulate(game, 0.35);
+      // Advance close to the 0.60s counterStrike impact, then tap Guard for Counter!
+      simulate(game, 0.50);
       game.input.setGuard(true);
-      simulate(game, 0.20);
+      simulate(game, 0.40);
 
       expect(game.player.hp, game.player.maxHp);
       expect(game.parriesLanded, 1);
       expect(bruiser.state, FighterState.stunned);
       expect(bruiser.isArmored, isFalse);
+      expect(bruiser.hp, lessThan(bruiser.maxHp));
       expect(game.rage.value, greaterThanOrEqualTo(18));
       expect(game.plasma.charges, game.plasma.maxCharges);
+    },
+  );
+
+  testWidgets(
+    'no auto-aim: facing left never snaps toward a nearby enemy on the right when punching or shooting',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      game.player.facing = -1;
+      final rightEnemy = _enemy(EnemyDefs.punk, 570, 640);
+      game.enemies.add(rightEnemy);
+
+      // Standing idle must keep manual left facing.
+      simulate(game, 0.15);
+      expect(game.player.facing, -1);
+
+      // Punching while facing left must punch left and NOT hit the enemy behind on the right.
+      game.input.queueAttack();
+      simulate(game, 0.40);
+      expect(game.player.facing, -1);
+      expect(rightEnemy.hp, rightEnemy.maxHp);
+
+      // Shooting Plasma while facing left must fire strictly left (vx < 0).
+      game.input.queueEnergy();
+      simulate(game, 0.25);
+      expect(game.player.facing, -1);
+      final playerBolts = game.bolts.where((b) => b.fromPlayer).toList();
+      expect(playerBolts, isNotEmpty);
+      expect(playerBolts.first.vx, lessThan(0));
+      expect(rightEnemy.hp, rightEnemy.maxHp);
+    },
+  );
+
+  testWidgets(
+    'Jump + Attack executes Flying Jump Kick knocking down nearby enemy',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+      game.player.facing = 1;
+
+      final punk = _enemy(EnemyDefs.punk, 585, 640);
+      game.enemies.add(punk);
+
+      game.input.queueJump();
+      simulate(game, 0.10);
+      expect(game.player.state, FighterState.jump);
+      expect(game.player.z, greaterThan(0));
+
+      game.input.queueAttack();
+      simulate(game, 0.20);
+      expect(game.player.airAttackUsed, isTrue);
+      expect(punk.hp, lessThan(punk.maxHp));
+      expect(punk.state, FighterState.down);
+    },
+  );
+
+  testWidgets(
+    'Counter-Only attack crushes passive hold-guard while Dodge-Only attack pierces even Parry and rewards Dash dodge',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      // 1. Passive hold-guard (parry window expired) gets Guard-Crushed by Counter-Only strike!
+      final bruiser = _enemy(EnemyDefs.bruiser, 572, 640, cooldown: 99);
+      bruiser
+        ..currentMove = EnemyMove.counterStrike
+        ..setState(FighterState.windup)
+        ..stateTime = 0.50;
+      game.enemies.add(bruiser);
+
+      game.input.setGuard(true);
+      game.input.consumeParryTap(); // Passive hold-guard, NOT freshly tapped parry
+      game.player.setState(FighterState.guard);
+      game.player.parryWindowTimer = 0;
+      simulate(game, 0.25);
+      expect(game.player.hp, lessThan(game.player.maxHp - 8));
+
+      // 2. Dodge-Only unblockableSmash pierces even an active Parry window!
+      _clearArena(game);
+      game.player.hp = game.player.maxHp;
+      final crusher = _enemy(EnemyDefs.bruiser, 572, 640, cooldown: 99);
+      crusher
+        ..currentMove = EnemyMove.unblockableSmash
+        ..setState(FighterState.windup)
+        ..stateTime = 0.58;
+      game.enemies.add(crusher);
+
+      game.input.setGuard(true);
+      game.player.parryWindowTimer = 0.25;
+      simulate(game, 0.25);
+      expect(game.player.hp, lessThan(game.player.maxHp));
+      expect(game.parriesLanded, 0);
+
+      // 3. Step-Dashing through Dodge-Only unblockableSmash avoids damage & grants Perfect Dodge Rage!
+      simulate(game, 0.10); // Drain prior hitstop before starting clean subtest
+      _clearArena(game);
+      game.player.hp = game.player.maxHp;
+      game.rage.reset();
+      final crusher2 = _enemy(EnemyDefs.bruiser, 572, 640, cooldown: 99);
+      crusher2
+        ..currentMove = EnemyMove.unblockableSmash
+        ..setState(FighterState.windup)
+        ..stateTime = 0.60;
+      game.enemies.add(crusher2);
+
+      game.input.queueDash(-1);
+      simulate(game, 0.25);
+      expect(game.player.hp, game.player.maxHp);
+      expect(game.rage.value, greaterThanOrEqualTo(kPerfectDodgeRageBonus));
     },
   );
 
