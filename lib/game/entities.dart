@@ -49,6 +49,11 @@ class Fighter {
   double stateTime = 0;
   double animTime = 0;
   double walkTime = 0;
+  double runTime = 0;
+  int runDir = 1;
+  double runDustTimer = 0;
+  double runGraceTimer = 0;
+  bool runningJump = false;
 
   double hitFlash = 0;
   double invuln = 0;
@@ -79,7 +84,7 @@ class Fighter {
   double landTimer = 0;
   int specialTicksDone = 0;
   int energyFirstDir = 1;
-  int energyNextArm = 0; // 0 = top-row arm cycle, 1 = bottom-row arm cycle
+  int energyNextArm = 0; // 0 = left (far) arm cycle, 1 = right (near) arm cycle
   int energyActiveArm = 0;
   int energyPendingShots = 0;
   double energyCycleTime = 0;

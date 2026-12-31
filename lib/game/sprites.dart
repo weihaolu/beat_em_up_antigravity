@@ -12,14 +12,16 @@ class GameSprites {
     required this.ready,
     required this.windup,
     required this.punch,
+    required this.punchFrames,
     required this.walkStart,
-    required this.walkLoop,
+    required this.walkFrames,
+    required this.runFrames,
     required this.special,
     required this.jumpFrames,
     required this.fallFrames,
     required this.getUpFrames,
-    required this.energyCast,
-    required this.energyCastLeft,
+    required this.energyLeftArm,
+    required this.energyRightArm,
     required this.energyOrbLaunch,
     required this.energyOrbFlight,
     required this.energyOrbBurst,
@@ -35,28 +37,43 @@ class GameSprites {
   final Sprite ready;
   final Sprite windup;
   final Sprite punch;
+
+  /// Smooth 8-frame straight-cross punch cycle: start stance, coil, aim/windup,
+  /// explosive drive, full impact extension, follow-through, early retraction,
+  /// and late recovery back to stance.
+  final List<Sprite> punchFrames;
+
+  /// Full 8-frame guard-drop + first-step intro into the walk loop (facing right).
   final List<Sprite> walkStart;
-  final List<Sprite> walkLoop;
+
+  /// Smooth 12-frame symmetric original brawler walk loop (facing right).
+  final List<Sprite> walkFrames;
+
+  /// High-energy 12-frame alternating sprint cycle (facing right).
+  final List<Sprite> runFrames;
+
   final List<Sprite> special;
 
-  /// Six-pose jump: guard (unused in flight), crouch, leap, air tuck,
-  /// descent, touchdown crouch.
+  /// Smooth 12-pose jump arc: guard, pre-crouch, deep takeoff crouch, launch,
+  /// rising leap, rising tuck, apex tuck, apex uncoil, descent brace,
+  /// touchdown absorb, deep landing crouch, landing rise.
   final List<Sprite> jumpFrames;
 
-  /// Six-pose knockdown: hit recoil, recoil stagger, airborne, tumble,
+  /// Crisp knockdown sequence: hit recoil, recoil stagger, airborne, tumble,
   /// landing, lying rest.
   final List<Sprite> fallFrames;
 
-  /// Six-pose get-up: lying, seated, kneeling, rising, almost up, standing.
+  /// Crisp get-up sequence: lying, seated, hand-plant, kneeling, rising,
+  /// standing guard.
   final List<Sprite> getUpFrames;
 
-  /// Facing-right shooting poses: frame 0 is the south idle reference, frames
-  /// 1-5 are the top-row arm cycle and frames 6-10 are the bottom-row arm
-  /// cycle. Each cycle is charge, charge hold, blast, recoil, recoil hold.
-  final List<Sprite> energyCast;
+  /// Facing-right 5-frame shooting cycle for the far/left arm:
+  /// gather, charge, blast, recoil, recovery.
+  final List<Sprite> energyLeftArm;
 
-  /// The mirrored facing-left versions of the same eleven frames.
-  final List<Sprite> energyCastLeft;
+  /// Facing-right 5-frame shooting cycle for the near/right arm:
+  /// gather, charge, blast, recoil, recovery.
+  final List<Sprite> energyRightArm;
 
   /// Energy orb phases: 4 launch/acceleration, 2 cruise, 4 dissolve frames.
   final List<Sprite> energyOrbLaunch;
@@ -68,28 +85,56 @@ class GameSprites {
   final Sprite idleWest;
   final Sprite idleNorth;
 
-  static const double stanceFigureHeight = 359;
-  static const double readyFigureHeight = 371;
-  static const double windupFigureHeight = 366;
-  static const double punchFigureHeight = 362;
+  static const double stanceFigureHeight = 254;
+  static const double readyFigureHeight = 254;
+  static const double windupFigureHeight = 254;
+  static const double punchFigureHeight = 254;
   static const double walkFigureHeight = 254;
+  static const double runFigureHeight = 254;
   static const double specialFigureHeight = 243;
 
-  // Jump, fall and get-up frames keep each pose's tight canvas (their own
-  // srcSize). These heights are the tallest frame in each set, so no pose
-  // renders taller than the nominal fighter height.
-  static const double jumpFigureHeight = 966;
-  static const double fallFigureHeight = 647;
-  static const double getUpFigureHeight = 662;
+  // Jump, fall, and get-up frames are normalized onto uniform crisp 125-color
+  // pixel-art canvases matching walk/run (upright standing height = 254 px).
+  static const double jumpFigureHeight = 254;
+  static const double fallFigureHeight = 254;
+  static const double getUpFigureHeight = 254;
 
-  static const double energyCastFigureHeight = 243;
-  static const double energyCastWidth = 360;
-  static const double energyCastHeight = 260;
+  static const double jumpWidth = 260;
+  static const double jumpHeight = 280;
+  static const double fallWidth = 300;
+  static const double fallHeight = 280;
+  static const double getUpWidth = 300;
+  static const double getUpHeight = 280;
 
-  static const double actionWidth = 360;
-  static const double actionHeight = 408;
+  /// Visible figure height ratios (visibleHeight / figureHeight) used to widen
+  /// the ground shadow naturally as a knocked-down fighter lies flat.
+  static const List<double> fallPoseHeightRatios = [
+    1.00,
+    1.00,
+    0.87,
+    0.55,
+    0.41,
+    0.30,
+  ];
+  static const List<double> getUpPoseHeightRatios = [
+    0.29,
+    0.44,
+    0.55,
+    0.67,
+    0.93,
+    1.00,
+  ];
+
+  static const double energyCastFigureHeight = 359;
+  static const double energyCastWidth = 460;
+  static const double energyCastHeight = 384;
+
+  static const double actionWidth = 340;
+  static const double actionHeight = 270;
   static const double walkWidth = 256;
   static const double walkHeight = 260;
+  static const double runWidth = 300;
+  static const double runHeight = 260;
   static const double animWidth = 256;
   static const double animHeight = 260;
 
@@ -100,19 +145,16 @@ class GameSprites {
       s('street_bg.jpg'),
       s('hero/stance.png'),
       s('hero/ready.png'),
-      s('hero/windup.png'),
-      s('hero/punch.png'),
-      for (var i = 0; i < 9; i++) s('hero/start_east_$i.png'),
-      for (var i = 0; i < 9; i++) s('hero/walk_east_$i.png'),
+      for (var i = 0; i < 8; i++) s('hero/punch_${two(i)}.png'),
+      for (var i = 0; i < 8; i++) s('hero/walk_start_${two(i)}.png'),
+      for (var i = 0; i < 12; i++) s('hero/walk_${two(i)}.png'),
+      for (var i = 0; i < 12; i++) s('hero/run_${two(i)}.png'),
       for (var i = 0; i < 16; i++) s('hero/warmup_${two(i)}.png'),
-      for (var i = 0; i < 6; i++) s('hero/jump_${two(i)}.png'),
+      for (var i = 0; i < 12; i++) s('hero/jump_${two(i)}.png'),
       for (var i = 0; i < 6; i++) s('hero/fall_${two(i)}.png'),
       for (var i = 0; i < 6; i++) s('hero/getup_${two(i)}.png'),
-      s('hero/shoot_alt_idle.png'),
-      for (var i = 0; i < 5; i++) s('hero/shoot_alt_top_r_$i.png'),
-      for (var i = 0; i < 5; i++) s('hero/shoot_alt_top_l_$i.png'),
-      for (var i = 0; i < 5; i++) s('hero/shoot_alt_bottom_r_$i.png'),
-      for (var i = 0; i < 5; i++) s('hero/shoot_alt_bottom_l_$i.png'),
+      for (var i = 0; i < 5; i++) s('hero/shoot_l_${two(i)}.png'),
+      for (var i = 0; i < 5; i++) s('hero/shoot_r_${two(i)}.png'),
       for (var i = 0; i < 4; i++) s('fx/orb_launch_${two(i)}.png'),
       for (var i = 0; i < 2; i++) s('fx/orb_fly_${two(i)}.png'),
       for (var i = 0; i < 4; i++) s('fx/orb_hit_${two(i)}.png'),
@@ -135,39 +177,18 @@ class GameSprites {
     final background = results[k++];
     final stance = results[k++];
     final ready = results[k++];
-    final windup = results[k++];
-    final punch = results[k++];
-    final walkStart = take(9);
-    final walkLoop = take(9);
+    final punchFrames = take(8);
+    final windup = punchFrames[2];
+    final punch = punchFrames[4];
+    final walkStart = take(8);
+    final walkFrames = take(12);
+    final runFrames = take(12);
     final special = take(16);
-    final jumpFrames = take(6);
+    final jumpFrames = take(12);
     final fallFrames = take(6);
     final getUpFrames = take(6);
-    final energyIdle = results[k++];
-    final energyTopR = take(5);
-    final energyTopL = take(5);
-    final energyBottomR = take(5);
-    final energyBottomL = take(5);
-
-    // Only the two shooting arms are used while firing: the top row has its
-    // own recoil pose, the bottom row reuses its raised-palm frame as recoil.
-    // No idle, neutral or elbows-back frame is included, so chained shots
-    // flow from one arm straight into the other.
-    List<Sprite> topArmCycle(List<Sprite> row) =>
-        [row[1], row[1], row[2], row[3], row[3]];
-    List<Sprite> bottomArmCycle(List<Sprite> row) =>
-        [row[1], row[1], row[2], row[0], row[0]];
-
-    final energyCast = <Sprite>[
-      energyIdle,
-      ...topArmCycle(energyTopR),
-      ...bottomArmCycle(energyBottomR),
-    ];
-    final energyCastLeft = <Sprite>[
-      energyIdle,
-      ...topArmCycle(energyTopL),
-      ...bottomArmCycle(energyBottomL),
-    ];
+    final energyLeftArm = take(5);
+    final energyRightArm = take(5);
     final energyOrbLaunch = take(4);
     final energyOrbFlight = take(2);
     final energyOrbBurst = take(4);
@@ -185,14 +206,16 @@ class GameSprites {
       ready: ready,
       windup: windup,
       punch: punch,
+      punchFrames: punchFrames,
       walkStart: walkStart,
-      walkLoop: walkLoop,
+      walkFrames: walkFrames,
+      runFrames: runFrames,
       special: special,
       jumpFrames: jumpFrames,
       fallFrames: fallFrames,
       getUpFrames: getUpFrames,
-      energyCast: energyCast,
-      energyCastLeft: energyCastLeft,
+      energyLeftArm: energyLeftArm,
+      energyRightArm: energyRightArm,
       energyOrbLaunch: energyOrbLaunch,
       energyOrbFlight: energyOrbFlight,
       energyOrbBurst: energyOrbBurst,

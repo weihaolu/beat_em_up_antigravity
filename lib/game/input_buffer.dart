@@ -22,10 +22,12 @@ class InputBuffer {
   double _energyBuffer = 0;
   int _energyPresses = 0;
   double _dashBuffer = 0;
+  double _runBuffer = 0;
   double _parryTapWindow = 0;
   int _dashDirHint = 0;
+  int _runDirHint = 0;
 
-  // Double-tap left/right dash detector for keyboard play.
+  // Double-tap left/right run detector for keyboard and touch stick play.
   int _lastTapDir = 0;
   double _doubleTapTimer = 0;
 
@@ -41,15 +43,17 @@ class InputBuffer {
   bool get specialQueued => _specialBuffer > 0;
   bool get energyQueued => _energyBuffer > 0;
   bool get dashQueued => _dashBuffer > 0;
+  bool get runQueued => _runBuffer > 0 && _runDirHint != 0;
   bool get parryJustPressed => _parryTapWindow > 0;
   int get dashDirectionHint => _dashDirHint;
+  int get runDirectionHint => _runDirHint;
 
   void queueAttack() => _attackBuffer = bufferWindow;
   void queueJump() => _jumpBuffer = bufferWindow;
   void queueSpecial() => _specialBuffer = bufferWindow;
   void queueEnergy() {
     _energyBuffer = bufferWindow;
-    _energyPresses = (_energyPresses + 1).clamp(0, 8);
+    _energyPresses = (_energyPresses + 1).clamp(0, 10);
   }
 
   /// Number of ENERGY presses since the last call (each press = one orb).
@@ -65,6 +69,12 @@ class InputBuffer {
     _dashDirHint = dirHint;
   }
 
+  void queueRun(int dir) {
+    if (dir == 0) return;
+    _runBuffer = bufferWindow;
+    _runDirHint = dir > 0 ? 1 : -1;
+  }
+
   void setGuard(bool held) {
     if (held && !guardHeld) {
       _parryTapWindow = 0.18;
@@ -72,15 +82,15 @@ class InputBuffer {
     guardHeld = held;
   }
 
-  /// Registers a directional key-down to detect crisp arcade double-tap dashes.
+  /// Registers a directional press/flick to trigger arcade double-tap running.
   void registerDirectionTap(int dir) {
     if (dir != 0 && dir == _lastTapDir && _doubleTapTimer > 0) {
-      queueDash(dir);
+      queueRun(dir);
       _lastTapDir = 0;
       _doubleTapTimer = 0;
-    } else {
+    } else if (dir != 0) {
       _lastTapDir = dir;
-      _doubleTapTimer = 0.24;
+      _doubleTapTimer = 0.28;
     }
   }
 
@@ -115,6 +125,15 @@ class InputBuffer {
     return true;
   }
 
+  /// Consumes a buffered double-tap run direction (`-1` left, `1` right, or `0`).
+  int consumeRun() {
+    if (_runBuffer <= 0 || _runDirHint == 0) return 0;
+    final dir = _runDirHint;
+    _runBuffer = 0;
+    _runDirHint = 0;
+    return dir;
+  }
+
   void consumeParryTap() {
     _parryTapWindow = 0;
   }
@@ -130,6 +149,10 @@ class InputBuffer {
       if (_energyBuffer <= 0) _energyPresses = 0;
     }
     if (_dashBuffer > 0) _dashBuffer = (_dashBuffer - dt).clamp(0.0, 1.0);
+    if (_runBuffer > 0) {
+      _runBuffer = (_runBuffer - dt).clamp(0.0, 1.0);
+      if (_runBuffer <= 0) _runDirHint = 0;
+    }
     if (_parryTapWindow > 0) {
       _parryTapWindow = (_parryTapWindow - dt).clamp(0.0, 1.0);
     }
@@ -156,8 +179,10 @@ class InputBuffer {
     _energyBuffer = 0;
     _energyPresses = 0;
     _dashBuffer = 0;
+    _runBuffer = 0;
     _parryTapWindow = 0;
     _dashDirHint = 0;
+    _runDirHint = 0;
     _lastTapDir = 0;
     _doubleTapTimer = 0;
   }

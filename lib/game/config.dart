@@ -37,6 +37,7 @@ enum PickupKind { hotdog, tape, energy }
 enum FighterState {
   idle,
   walk,
+  run,
   dash,
   guard,
   jump,

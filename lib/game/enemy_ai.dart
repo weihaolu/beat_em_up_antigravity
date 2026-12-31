@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'combat_rules.dart';
 import 'config.dart';
 import 'entities.dart';
 import 'hud_state.dart';
@@ -91,8 +92,9 @@ class EnemyAiDirector {
     final stepY = speed * 0.80 * factor * step;
     final nextX = enemy.x + dx.clamp(-stepX, stepX).toDouble();
     final nextY = enemy.y + dy.clamp(-stepY, stepY).toDouble();
-    final moved =
-        (nextX - enemy.x).abs() > 0.05 || (nextY - enemy.y).abs() > 0.05;
+    final movedX = (nextX - enemy.x).abs();
+    final movedY = (nextY - enemy.y).abs();
+    final moved = movedX > 0.05 || movedY > 0.05;
 
     enemy.x = clampToView(nextX, 36);
     enemy.y = nextY.clamp(kLaneTop, kLaneBottom).toDouble();
@@ -102,7 +104,11 @@ class EnemyAiDirector {
         enemy.setState(FighterState.walk);
         enemy.walkTime = 0;
       }
-      enemy.walkTime += step;
+      final distPerSec = step > 0
+          ? math.sqrt(movedX * movedX + movedY * movedY) / step
+          : speed;
+      final cadence = (distPerSec / kPlayerSpeedX).clamp(0.55, 1.15);
+      enemy.walkTime += step * cadence;
     } else if (enemy.state != FighterState.idle) {
       enemy.setState(FighterState.idle);
     }

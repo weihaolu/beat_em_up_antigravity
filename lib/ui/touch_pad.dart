@@ -137,6 +137,7 @@ class _JoystickState extends State<_Joystick> {
 
   Offset _offset = Offset.zero;
   int? _pointer;
+  int _stickZone = 0;
 
   void _update(Offset local) {
     const center = Offset(_size / 2, _size / 2);
@@ -146,12 +147,24 @@ class _JoystickState extends State<_Joystick> {
         ? delta / distance * _maxTravel
         : delta;
     setState(() => _offset = clamped);
-    widget.input.stickX = clamped.dx / _maxTravel;
+    final sx = clamped.dx / _maxTravel;
+    widget.input.stickX = sx;
     widget.input.stickY = clamped.dy / _maxTravel;
+
+    if (sx >= 0.65 && _stickZone != 1) {
+      _stickZone = 1;
+      widget.input.registerDirectionTap(1);
+    } else if (sx <= -0.65 && _stickZone != -1) {
+      _stickZone = -1;
+      widget.input.registerDirectionTap(-1);
+    } else if (sx.abs() < 0.30) {
+      _stickZone = 0;
+    }
   }
 
   void _release() {
     _pointer = null;
+    _stickZone = 0;
     if (_offset == Offset.zero) return;
     setState(() => _offset = Offset.zero);
     widget.input.stickX = 0;

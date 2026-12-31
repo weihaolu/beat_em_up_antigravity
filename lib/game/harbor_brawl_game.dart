@@ -563,6 +563,7 @@ class HarborBrawlGame extends FlameGame {
     if (input.parryJustPressed &&
         (p.state == FighterState.idle ||
             p.state == FighterState.walk ||
+            p.state == FighterState.run ||
             p.state == FighterState.guard ||
             p.state == FighterState.attack)) {
       input.consumeParryTap();
@@ -586,6 +587,11 @@ class HarborBrawlGame extends FlameGame {
           _startPlayerDash(ax);
           return;
         }
+        final runDir = input.consumeRun();
+        if (runDir != 0) {
+          _startPlayerRun(runDir);
+          return;
+        }
         _updatePlayerGround(p, step, ax, ay);
         if (input.consumeSpecial()) {
           _startSpecial();
@@ -597,6 +603,9 @@ class HarborBrawlGame extends FlameGame {
         } else if (input.consumeEnergy()) {
           _startPlasmaVolley();
         }
+
+      case FighterState.run:
+        _updatePlayerRun(p, step, ax, ay);
 
       case FighterState.guard:
         _autoFace();
@@ -620,7 +629,12 @@ class HarborBrawlGame extends FlameGame {
           return;
         }
         if (!input.guardHeld && p.parryWindowTimer <= 0) {
-          p.setState(FighterState.idle);
+          final runDir = input.consumeRun();
+          if (runDir != 0) {
+            _startPlayerRun(runDir);
+          } else {
+            p.setState(FighterState.idle);
+          }
         }
 
       case FighterState.dash:
@@ -685,6 +699,95 @@ class HarborBrawlGame extends FlameGame {
     f.vz = 0;
   }
 
+  void _startPlayerRun(int dir) {
+    final p = player;
+    final normDir = dir > 0 ? 1 : -1;
+    p.facing = normDir;
+    p.runDir = normDir;
+    p.setState(FighterState.run);
+    p.runTime = 0;
+    p.runDustTimer = 0.08;
+    p.runGraceTimer = kRunGraceDuration;
+    p.vx = 0;
+    p.vy = 0;
+    p.z = 0;
+    p.vz = 0;
+    _spawnDust(p.x - normDir * 14, p.y, 3);
+    _sfx('whoosh.wav', volume: 0.24);
+  }
+
+  void _updatePlayerRun(Fighter p, double step, double ax, double ay) {
+    if (input.guardHeld) {
+      p.setState(FighterState.guard);
+      p.vx = 0;
+      p.vy = 0;
+      return;
+    }
+    if (p.dashCooldown <= 0 && input.consumeDash()) {
+      _startPlayerDash(ax.abs() > 0.1 ? ax : p.runDir.toDouble());
+      return;
+    }
+    if (input.consumeSpecial()) {
+      _startSpecial();
+      return;
+    }
+    if (input.consumeJump()) {
+      _startPlayerJump(fromRun: true);
+      return;
+    }
+    if (input.consumeAttack()) {
+      p.facing = p.runDir;
+      _startPlayerAttack(0, customSpec: kDashBlitzAttack);
+      return;
+    }
+    if (input.consumeEnergy()) {
+      _startPlasmaVolley();
+      return;
+    }
+
+    final reverseRun = input.consumeRun();
+    if (reverseRun != 0 && reverseRun != p.runDir) {
+      _startPlayerRun(reverseRun);
+      return;
+    }
+
+    if (p.runGraceTimer > 0) {
+      p.runGraceTimer = math.max(0, p.runGraceTimer - step);
+    }
+
+    final holdingRunDir =
+        (p.runDir > 0 && ax > 0.12) || (p.runDir < 0 && ax < -0.12);
+    final reversing =
+        (p.runDir > 0 && ax < -0.12) || (p.runDir < 0 && ax > 0.12);
+    if (reversing || (!holdingRunDir && p.runGraceTimer <= 0)) {
+      if (p.runTime >= 0.22) {
+        _spawnDust(p.x + p.runDir * 10, p.y, 2);
+      }
+      if (ax.abs() > 0.05 || ay.abs() > 0.05) {
+        _updatePlayerGround(p, step, ax, ay);
+      } else {
+        p.setState(FighterState.idle);
+        _autoFace();
+      }
+      return;
+    }
+
+    p.facing = p.runDir;
+    p.x = _clampToView(p.x + p.runDir * kPlayerRunSpeedX * step, 42);
+    p.y = (p.y + ay * kPlayerRunSpeedY * step)
+        .clamp(kLaneTop, kLaneBottom)
+        .toDouble();
+    p.z = 0;
+    p.vz = 0;
+    p.runTime += step;
+
+    p.runDustTimer -= step;
+    if (p.runDustTimer <= 0) {
+      p.runDustTimer = 0.19;
+      _spawnDust(p.x - p.runDir * 16, p.y, 1);
+    }
+  }
+
   void _startPlayerDash(double ax) {
     final p = player;
     final dir = input.dashDirectionHint != 0
@@ -712,14 +815,14 @@ class HarborBrawlGame extends FlameGame {
       p.afterimageTimer = 0.055;
       _fxBack.add(
         AfterimageVfx(
-          sprite: sprites.walkLoop[2],
+          sprite: sprites.runFrames[6],
           x: p.x,
           y: p.y,
           z: 0,
           facing: p.facing,
-          figureHeight: GameSprites.walkFigureHeight,
-          sourceWidth: GameSprites.walkWidth,
-          sourceHeight: GameSprites.walkHeight,
+          figureHeight: GameSprites.runFigureHeight,
+          sourceWidth: GameSprites.runWidth,
+          sourceHeight: GameSprites.runHeight,
           color: _cyanHot,
           alphaScale: 0.42,
           life: 0.22,
@@ -851,13 +954,14 @@ class HarborBrawlGame extends FlameGame {
     }
   }
 
-  void _startPlayerJump() {
+  void _startPlayerJump({bool fromRun = false}) {
     final p = player;
     p.setState(FighterState.jump);
     p.vz = kJumpVelocity;
     p.z = 0.01;
     p.vx = 0;
     p.vy = 0;
+    p.runningJump = fromRun;
     p.airAttackUsed = false;
     p.airAttackHitDone = false;
     p.airAttackTimer = -1;
@@ -884,6 +988,13 @@ class HarborBrawlGame extends FlameGame {
         _startPlayerDash(ax);
         return;
       }
+      final runDir = input.consumeRun();
+      if (runDir != 0) {
+        p.landing = false;
+        p.landTimer = 0;
+        _startPlayerRun(runDir);
+        return;
+      }
       p.landTimer -= step;
       if (p.landTimer <= 0) {
         p.landing = false;
@@ -896,7 +1007,8 @@ class HarborBrawlGame extends FlameGame {
     if (ax.abs() > 0.05) p.facing = ax > 0 ? 1 : -1;
     final length = math.sqrt(ax * ax + ay * ay);
     final norm = math.max(1.0, length);
-    p.x += ax / norm * kAirControlSpeed * step;
+    final airSpeedX = p.runningJump ? kAirRunControlSpeed : kAirControlSpeed;
+    p.x += ax / norm * airSpeedX * step;
     p.y += ay / norm * kPlayerSpeedY * 0.9 * step;
     p.x = _clampToView(p.x, 42);
     p.y = p.y.clamp(kLaneTop, kLaneBottom).toDouble();
@@ -948,6 +1060,7 @@ class HarborBrawlGame extends FlameGame {
     if (p.z <= 0 && p.vz < 0) {
       p.z = 0;
       p.vz = 0;
+      p.runningJump = false;
       p.airAttackUsed = false;
       p.airAttackHitDone = false;
       p.airAttackTimer = -1;
@@ -1201,6 +1314,12 @@ class HarborBrawlGame extends FlameGame {
       _startPlayerDash(input.axisX);
       return true;
     }
+    final runDir = input.consumeRun();
+    if (runDir != 0) {
+      refund();
+      _startPlayerRun(runDir);
+      return true;
+    }
     if (input.consumeJump()) {
       refund();
       _startPlayerJump();
@@ -1218,6 +1337,13 @@ class HarborBrawlGame extends FlameGame {
       _startPlayerAttack(0);
       return true;
     }
+    if (resting && input.hasDirection) {
+      refund();
+      p.energyHoldTime = 0;
+      p.setState(FighterState.idle);
+      _updatePlayerGround(p, 0, input.axisX, input.axisY);
+      return true;
+    }
     return false;
   }
 
@@ -1225,7 +1351,7 @@ class HarborBrawlGame extends FlameGame {
     // Every press queues exactly one orb, paid for with one plasma pip.
     final presses = input.takeEnergyPresses();
     for (var i = 0; i < presses; i++) {
-      if (p.energyPendingShots >= 3) break;
+      if (p.energyPendingShots >= 6) break;
       if (plasma.spend()) {
         p.energyPendingShots++;
       } else {
@@ -1271,10 +1397,10 @@ class HarborBrawlGame extends FlameGame {
 
   void _spawnPlayerBolt(Fighter p, int armIndex, int dir) {
     final depth = depthScaleAt(p.y);
-    // Spawn on the rendered palm of the active shooting arm.
+    // Spawn directly on the rendered palm burst of the active shooting arm.
     final forward = armIndex == 0
-        ? kEnergySpawnTopForward
-        : kEnergySpawnBottomForward;
+        ? kEnergySpawnLeftForward
+        : kEnergySpawnRightForward;
     final z = kEnergySpawnHeight * depth;
     final startX = p.x + dir * forward * depth;
     bolts.add(
@@ -2303,6 +2429,7 @@ class HarborBrawlGame extends FlameGame {
             }
           }
 
+        case FighterState.run:
         case FighterState.dash:
         case FighterState.guard:
         case FighterState.jump:
@@ -3330,12 +3457,13 @@ class HarborBrawlGame extends FlameGame {
           ? ColorFilter.matrix(f.ed.tintMatrix)
           : const ColorFilter.mode(Color(0xFF7AC8FF), BlendMode.modulate);
 
+    final renderFacing = frame.facingOverride ?? f.facing;
     canvas.save();
     canvas.translate(
       f.x + math.sin(_wallTime * 5 + f.y * 0.1) * 1.4,
       f.y + 4 + f.z * 0.22,
     );
-    canvas.scale(frame.flipWithFacing ? f.facing.toDouble() : 1.0, -0.40);
+    canvas.scale(renderFacing.toDouble(), -0.40);
     frame.sprite.render(
       canvas,
       position: Vector2.zero(),
@@ -3511,21 +3639,43 @@ class HarborBrawlGame extends FlameGame {
     renderSprite(frames[frameIndex]);
   }
 
-  _Frame _spriteFrame(Sprite sprite, double figureHeight, {double bob = 0}) {
+  _Frame _spriteFrame(
+    Sprite sprite,
+    double figureHeight, {
+    double bob = 0,
+    double poseHeightRatio = 1.0,
+  }) {
     final source = sprite.srcSize;
-    return _Frame(sprite, figureHeight, source.x, source.y, bob: bob);
+    return _Frame(
+      sprite,
+      figureHeight,
+      source.x,
+      source.y,
+      bob: bob,
+      poseHeightRatio: poseHeightRatio,
+    );
   }
 
-  _Frame _energyFrame(int dir, int index, {double bob = 0}) {
-    final frames = dir > 0 ? sprites.energyCast : sprites.energyCastLeft;
+  _Frame _energyFrame(int dir, int armIndex, int frameIndex, {double bob = 0}) {
+    final frames = armIndex == 0 ? sprites.energyLeftArm : sprites.energyRightArm;
     return _Frame(
-      frames[index.clamp(0, frames.length - 1)],
+      frames[frameIndex.clamp(0, frames.length - 1)],
       GameSprites.energyCastFigureHeight,
       GameSprites.energyCastWidth,
       GameSprites.energyCastHeight,
       bob: bob,
-      // The shooting set is authored separately for each facing.
-      flipWithFacing: false,
+      facingOverride: dir >= 0 ? 1 : -1,
+    );
+  }
+
+  _Frame _punchFrame(int index, {double bob = 0}) {
+    final frames = sprites.punchFrames;
+    return _Frame(
+      frames[index.clamp(0, frames.length - 1)],
+      GameSprites.punchFigureHeight,
+      GameSprites.actionWidth,
+      GameSprites.actionHeight,
+      bob: bob,
     );
   }
 
@@ -3549,46 +3699,89 @@ class HarborBrawlGame extends FlameGame {
         );
       case FighterState.dash:
         return _Frame(
-          S.walkLoop[2],
-          GameSprites.walkFigureHeight,
-          GameSprites.walkWidth,
-          GameSprites.walkHeight,
+          S.runFrames[6],
+          GameSprites.runFigureHeight,
+          GameSprites.runWidth,
+          GameSprites.runHeight,
         );
       case FighterState.walk:
-        final usingStart = f.walkTime < 0.48;
-        final frames = usingStart ? S.walkStart : S.walkLoop;
-        final local = usingStart ? f.walkTime : f.walkTime - 0.48;
-        final index = ((local / 0.055).floor()) % frames.length;
+        final startDur = S.walkStart.length / kWalkCycleFps;
+        if (f.walkTime < startDur) {
+          final index = (f.walkTime * kWalkCycleFps)
+              .floor()
+              .clamp(0, S.walkStart.length - 1);
+          return _Frame(
+            S.walkStart[index],
+            GameSprites.walkFigureHeight,
+            GameSprites.walkWidth,
+            GameSprites.walkHeight,
+          );
+        }
+        final loopTime = f.walkTime - startDur;
+        final index = (loopTime * kWalkCycleFps).floor() % S.walkFrames.length;
         return _Frame(
-          frames[index],
+          S.walkFrames[index],
           GameSprites.walkFigureHeight,
           GameSprites.walkWidth,
           GameSprites.walkHeight,
         );
+      case FighterState.run:
+        final index = (f.runTime * kRunCycleFps).floor() % S.runFrames.length;
+        return _Frame(
+          S.runFrames[index],
+          GameSprites.runFigureHeight,
+          GameSprites.runWidth,
+          GameSprites.runHeight,
+        );
       case FighterState.bossLeap:
-        // Leap, air tuck, then descent pose dropping onto the bullseye.
-        final idx = f.vz > 180 ? 2 : (f.vz > -180 ? 3 : 4);
+        // Smooth 5-stage airborne arc: launch, rising leap, apex tuck,
+        // apex uncoil, and descent brace dropping onto the bullseye.
+        final idx = f.vz > 380
+            ? 3
+            : (f.vz > 160
+                ? 4
+                : (f.vz > -120 ? 6 : (f.vz > -340 ? 7 : 8)));
         return _spriteFrame(S.jumpFrames[idx], GameSprites.jumpFigureHeight);
       case FighterState.jump:
-        // The final sheet pose is the touchdown crouch, held through the
-        // landing beat before returning to idle.
+        // Touchdown squash (frame 10) rebounds into half-rise (frame 11) before
+        // returning to idle guard.
         if (f.landing) {
-          return _spriteFrame(S.jumpFrames.last, GameSprites.jumpFigureHeight);
-        }
-        if (f.airAttackUsed) {
-          return _Frame(
-            S.punch,
-            GameSprites.punchFigureHeight,
-            GameSprites.actionWidth,
-            GameSprites.actionHeight,
+          final landProgress =
+              (1 - f.landTimer / kJumpLandingTime).clamp(0.0, 0.999);
+          final landIndex = landProgress < 0.55 ? 10 : 11;
+          return _spriteFrame(
+            S.jumpFrames[landIndex],
+            GameSprites.jumpFigureHeight,
           );
         }
-        // Frame 0 is the standing guard ROCK already shows while idle, so the
-        // flight runs crouch, leap, air tuck and descent (frames 1-4).
+        if (f.airAttackUsed) {
+          final airIdx = f.airAttackTimer < kAirAttackActiveAt * 0.65
+              ? 2
+              : (f.airAttackTimer < kAirAttackActiveAt + 0.08 ? 4 : 5);
+          return _punchFrame(airIdx);
+        }
+        // Physics-synced 8-frame flight arc across frames 2..9:
+        // takeoff crouch -> launch -> rising leap -> rising tuck -> apex tuck
+        // -> apex uncoil -> descent brace -> touchdown absorb.
         final flight = (f.stateTime / kJumpAirTime).clamp(0.0, 0.999);
-        final flightFrames = S.jumpFrames.length - 2;
-        final frameIndex =
-            1 + (flight * flightFrames).floor().clamp(0, flightFrames - 1);
+        final int frameIndex;
+        if (flight < 0.06) {
+          frameIndex = 2;
+        } else if (flight < 0.16) {
+          frameIndex = 3;
+        } else if (flight < 0.29) {
+          frameIndex = 4;
+        } else if (flight < 0.43) {
+          frameIndex = 5;
+        } else if (flight < 0.58) {
+          frameIndex = 6;
+        } else if (flight < 0.73) {
+          frameIndex = 7;
+        } else if (flight < 0.88) {
+          frameIndex = 8;
+        } else {
+          frameIndex = 9;
+        }
         return _spriteFrame(
           S.jumpFrames[frameIndex],
           GameSprites.jumpFigureHeight,
@@ -3596,65 +3789,60 @@ class HarborBrawlGame extends FlameGame {
       case FighterState.attack:
         if (f.isPlayer) {
           final spec = f.activeAttackSpec ?? kAttackChain[f.attackStep];
-          if (f.stateTime < spec.activeAt * 0.85) {
-            return _Frame(
-              S.windup,
-              GameSprites.windupFigureHeight,
-              GameSprites.actionWidth,
-              GameSprites.actionHeight,
-            );
+          if (f.stateTime < spec.activeAt) {
+            // Instant responsive launch through Coil -> Aim -> Explosive Drive.
+            final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
+            final preIdx = pre < 0.34 ? 1 : (pre < 0.68 ? 2 : 3);
+            return _punchFrame(preIdx);
           }
-          return _Frame(
-            S.punch,
-            GameSprites.punchFigureHeight,
-            GameSprites.actionWidth,
-            GameSprites.actionHeight,
-          );
-        }
-        if (f.stateTime < 0.05) {
-          return _Frame(
-            S.windup,
-            GameSprites.windupFigureHeight,
-            GameSprites.actionWidth,
-            GameSprites.actionHeight,
-          );
+          // Full impact extension -> follow-through -> retraction -> recovery.
+          final postDur = math.max(0.08, spec.duration - spec.activeAt);
+          final post =
+              ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
+          final postIdx =
+              post < 0.28 ? 4 : (post < 0.52 ? 5 : (post < 0.78 ? 6 : 7));
+          return _punchFrame(postIdx);
         }
         if (f.currentMove == EnemyMove.plasmaShot ||
             f.currentMove == EnemyMove.twinOrbs) {
-          // Recolored shooting-arm cycle: blast, then recoil.
-          final base = f.currentMove == EnemyMove.twinOrbs ? 6 : 1;
-          return _energyFrame(f.facing, base + (f.stateTime < 0.16 ? 2 : 3));
+          // Recolored shooting-arm cycle: blast -> recoil -> recovery.
+          final armIndex = f.currentMove == EnemyMove.twinOrbs ? 1 : 0;
+          final frameIdx = f.stateTime < 0.14 ? 2 : (f.stateTime < 0.26 ? 3 : 4);
+          return _energyFrame(f.facing, armIndex, frameIdx);
         }
         if (f.currentMove == EnemyMove.jumpKick && f.z > 6) {
-          // Flying kick: leap pose rising, descent pose dropping.
+          // Flying kick: rising leap pose ascending, descent brace dropping.
           return _spriteFrame(
-            S.jumpFrames[f.vz > 0 ? 2 : 4],
+            S.jumpFrames[f.vz > 0 ? 4 : 8],
             GameSprites.jumpFigureHeight,
           );
         }
-        return _Frame(
-          S.punch,
-          GameSprites.punchFigureHeight,
-          GameSprites.actionWidth,
-          GameSprites.actionHeight,
-        );
+        if (f.stateTime < 0.05) {
+          return _punchFrame(3);
+        }
+        final ePost = ((f.stateTime - 0.05) / math.max(0.08, f.ed.recovery))
+            .clamp(0.0, 0.999);
+        final eIdx =
+            ePost < 0.32 ? 4 : (ePost < 0.56 ? 5 : (ePost < 0.80 ? 6 : 7));
+        return _punchFrame(eIdx);
       case FighterState.windup:
         if (!f.isPlayer &&
             (f.currentMove == EnemyMove.plasmaShot ||
                 f.currentMove == EnemyMove.twinOrbs)) {
-          // Charging palm plasma before the shot.
-          final base = f.currentMove == EnemyMove.twinOrbs ? 6 : 1;
+          // Gathering and charging palm plasma before the shot.
+          final armIndex = f.currentMove == EnemyMove.twinOrbs ? 1 : 0;
           return _energyFrame(
             f.facing,
-            base + (f.stateTime < 0.2 ? 0 : 1),
+            armIndex,
+            f.stateTime < 0.2 ? 0 : 1,
             bob: math.sin(f.animTime * 42) * 1.0,
           );
         }
         if (!f.isPlayer && f.currentMove == EnemyMove.jumpKick) {
-          return _spriteFrame(S.jumpFrames[1], GameSprites.jumpFigureHeight);
+          return _spriteFrame(S.jumpFrames[2], GameSprites.jumpFigureHeight);
         }
         if (!f.isPlayer && f.currentMove == EnemyMove.meteorSlam) {
-          return _spriteFrame(S.jumpFrames[1], GameSprites.jumpFigureHeight,
+          return _spriteFrame(S.jumpFrames[2], GameSprites.jumpFigureHeight,
               bob: math.sin(f.animTime * 42) * 1.4);
         }
         return _Frame(
@@ -3676,15 +3864,14 @@ class HarborBrawlGame extends FlameGame {
           GameSprites.animHeight,
         );
       case FighterState.energy:
-        // Click-driven arm cycle: charge, charge hold, blast, recoil, recoil
-        // hold. Frames 1-5 are the top-row arm and 6-10 the bottom-row arm.
-        // With the queue empty, the final recoil frame is held until the
-        // chain either continues or returns to idle.
-        final cycleBase = f.energyActiveArm == 0 ? 1 : 6;
+        // Click-driven alternating-arm cycle: five distinct poses per arm
+        // (0 gather, 1 charge, 2 blast, 3 recoil, 4 recovery). With the queue
+        // empty, ROCK holds the balanced recovery stance until either another
+        // press chains the opposite arm or the hold expires into idle.
         final frameOffset = f.energyFiring
             ? (f.energyCycleTime / kEnergyCastFrameTime).floor().clamp(0, 4)
             : 4;
-        return _energyFrame(f.energyFirstDir, cycleBase + frameOffset);
+        return _energyFrame(f.energyFirstDir, f.energyActiveArm, frameOffset);
       case FighterState.hurt:
         // Hit-recoil poses from the knockdown sheet.
         return _spriteFrame(
@@ -3708,9 +3895,13 @@ class HarborBrawlGame extends FlameGame {
               .floor()
               .clamp(0, S.getUpFrames.length - 1)
               .toInt();
+          final ratioIdx = (progress * GameSprites.getUpPoseHeightRatios.length)
+              .floor()
+              .clamp(0, GameSprites.getUpPoseHeightRatios.length - 1);
           return _spriteFrame(
             S.getUpFrames[index],
             GameSprites.getUpFigureHeight,
+            poseHeightRatio: GameSprites.getUpPoseHeightRatios[ratioIdx],
           );
         }
         // The upright hit-recoil pose (frame 0) is used by the hurt state;
@@ -3720,9 +3911,14 @@ class HarborBrawlGame extends FlameGame {
         final fallProgress = (f.stateTime / kFallDuration).clamp(0.0, 0.999);
         final fallIndex =
             firstFall + (fallProgress * fallCount).floor().clamp(0, fallCount - 1);
+        final ratioIdx = 1 +
+            (fallProgress * (GameSprites.fallPoseHeightRatios.length - 1))
+                .floor()
+                .clamp(0, GameSprites.fallPoseHeightRatios.length - 2);
         return _spriteFrame(
           S.fallFrames[fallIndex],
           GameSprites.fallFigureHeight,
+          poseHeightRatio: GameSprites.fallPoseHeightRatios[ratioIdx],
         );
     }
   }
@@ -3740,7 +3936,7 @@ class HarborBrawlGame extends FlameGame {
     // Fall/get-up poses go from upright to lying: widen the shadow as the
     // visible pose gets flatter so the wide lying frames stay grounded.
     final poseHeightRatio = tumbling
-        ? (frame.sourceHeight / frame.figureHeight).clamp(0.25, 1.0).toDouble()
+        ? frame.poseHeightRatio.clamp(0.25, 1.0).toDouble()
         : 1.0;
     final tumbleSpread = 1.0 + (1.0 - poseHeightRatio) * 2.64;
     final shadowW = 62 * f.size * depth * zFactor * tumbleSpread;
@@ -3871,9 +4067,10 @@ class HarborBrawlGame extends FlameGame {
         ..color = Colors.white.withValues(alpha: alpha);
     }
 
+    final renderFacing = frame.facingOverride ?? f.facing;
     canvas.save();
     canvas.translate(f.x + rattleX, f.y - f.z + frame.bob);
-    canvas.scale((frame.flipWithFacing ? f.facing.toDouble() : 1.0) * sx, sy);
+    canvas.scale(renderFacing.toDouble() * sx, sy);
     frame.sprite.render(
       canvas,
       position: Vector2.zero(),
@@ -3932,7 +4129,8 @@ class _Frame {
     this.sourceWidth,
     this.sourceHeight, {
     this.bob = 0,
-    this.flipWithFacing = true,
+    this.facingOverride,
+    this.poseHeightRatio = 1.0,
   });
 
   final Sprite sprite;
@@ -3940,7 +4138,8 @@ class _Frame {
   final double sourceWidth;
   final double sourceHeight;
   final double bob;
-  final bool flipWithFacing;
+  final int? facingOverride;
+  final double poseHeightRatio;
 }
 
 class _Drawable {

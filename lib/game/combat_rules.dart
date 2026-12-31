@@ -286,7 +286,13 @@ const AttackSpec kDashBlitzAttack = AttackSpec(
 // Movement & evasive action tuning.
 const double kPlayerSpeedX = 224;
 const double kPlayerSpeedY = 156;
+const double kPlayerRunSpeedX = 396;
+const double kPlayerRunSpeedY = 176;
+const double kRunGraceDuration = 0.14;
+const double kWalkCycleFps = 16.5;
+const double kRunCycleFps = 22.0;
 const double kAirControlSpeed = 198;
+const double kAirRunControlSpeed = 262;
 const double kDashDuration = 0.22;
 const double kDashSpeed = 610;
 const double kDashInvuln = 0.16;
@@ -299,7 +305,7 @@ const double kParryRageBonus = 18;
 const double kJumpVelocity = 700;
 const double kGravity = 1760;
 const double kJumpAirTime = 2 * kJumpVelocity / kGravity;
-const double kJumpLandingTime = 0.11;
+const double kJumpLandingTime = 0.14;
 const double kAirAttackReach = 126;
 const int kAirAttackDamage = 19;
 const double kAirAttackActiveAt = 0.08;
@@ -315,26 +321,27 @@ const double kSpecialDepth = 58;
 const double kBlitzBreakRadius = 166;
 const int kBlitzBreakDamage = 14;
 
-// PLASMA VOLLEY: click-driven arm-cycle chain. Every press queues exactly one
-// orb (one plasma pip). While shots are queued ROCK alternates his two
-// shooting arms (top row ↔ bottom row) with no idle/wind-up reset between
-// shots; each 5-frame cycle runs at 12.5 fps and fires on its blast frame.
-// After the last shot he holds the recoil pose for [kEnergyHoldDuration]; a
-// press during that hold continues the chain with the other arm.
-const double kEnergyCastFrameTime = 0.08;
+// PLASMA VOLLEY: click-driven alternating-arm chain. Every press queues
+// exactly one orb (1/10th of the plasma bar). While shots are queued ROCK
+// rapidly alternates his left (far) and right (near) shooting arms; each
+// 5-frame cycle plays five distinct poses (gather, charge, blast, recoil,
+// recovery) at ~22.7 fps and launches the orb on the blast frame. After the
+// last shot he holds the recovery stance for [kEnergyHoldDuration]; another
+// press continues with the opposite arm, or moving cancels into walk/run.
+const double kEnergyCastFrameTime = 0.044;
 const double kEnergyCycleDuration = 5 * kEnergyCastFrameTime;
-const double kEnergyFireTime = 2 * kEnergyCastFrameTime + 0.01;
-const double kEnergyHoldDuration = 0.45;
+const double kEnergyFireTime = 2 * kEnergyCastFrameTime + 0.005;
+const double kEnergyHoldDuration = 0.34;
 const int kEnergyDamage = 16;
-const int kPlasmaMaxCharges = 5;
-const double kPlasmaRechargeSeconds = 1.05;
+const int kPlasmaMaxCharges = 10;
+const double kPlasmaRechargeSeconds = 0.62;
 
 // Orb ballistics: leaves the palm at [kEnergyOrbLaunchSpeed] and accelerates
 // to [kEnergyOrbSpeed] over [kEnergyOrbAccelTime] (the 4 launch frames), then
 // cruises on the 2-frame flight loop and dissolves on impact.
-const double kEnergyOrbLaunchSpeed = 520;
-const double kEnergyOrbSpeed = 920;
-const double kEnergyOrbAccelTime = 0.16;
+const double kEnergyOrbLaunchSpeed = 580;
+const double kEnergyOrbSpeed = 980;
+const double kEnergyOrbAccelTime = 0.13;
 const double kEnergyOrbFlightFps = 12;
 const double kEnergyOrbDissolveTime = 0.24;
 const double kEnemyOrbSpeed = 470;
@@ -342,11 +349,11 @@ const double kEnergyOrbLife = 1.15;
 const double kEnergyHitRadius = 26;
 const double kEnergyDepthTolerance = 38;
 
-// Orb spawn point measured from the rendered palm in the two shooting cycles
-// (360x260 art rendered at the 190px fighter height).
-const double kEnergySpawnTopForward = 54;
-const double kEnergySpawnBottomForward = 70;
-const double kEnergySpawnHeight = 135;
+// Orb spawn point measured from the rendered palm on both shooting cycles
+// (460x384 art scaled to the 190px fighter height).
+const double kEnergySpawnLeftForward = 82;
+const double kEnergySpawnRightForward = 86;
+const double kEnergySpawnHeight = 152;
 
 // Native size of the 192x128 launch / flight / dissolve sprite canvas.
 const double kEnergyOrbWidth = 192;

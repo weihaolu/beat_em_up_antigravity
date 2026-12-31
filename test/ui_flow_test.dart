@@ -47,20 +47,31 @@ void main() {
   );
 
   testWidgets(
-    'keyboard double-tap dash, guard, pause, resume, and quit to title work cleanly',
+    'keyboard double-tap run, shift dash, guard, pause, resume, and quit to title work cleanly',
     (tester) async {
       final game = await launchHarborGame(tester, viaKeyboard: true);
       simulate(game, 2.4);
       expect(game.phase, GamePhase.active);
 
-      // Double-tap D triggers Step-Dash
+      // Double-tap D triggers sustained Running
       await tester.sendKeyDownEvent(LogicalKeyboardKey.keyD);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.keyD);
       game.update(0.05);
       await tester.sendKeyDownEvent(LogicalKeyboardKey.keyD);
+      game.update(0.05);
+      expect(game.player.state, FighterState.run);
+      expect(game.player.facing, 1);
+      simulate(game, 0.20);
+      expect(game.player.state, FighterState.run);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyD);
+      simulate(game, 0.20);
+      expect(game.player.state, FighterState.idle);
+
+      // Shift still triggers Step-Dash
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
       game.update(0.05);
       expect(game.player.state, FighterState.dash);
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyD);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       simulate(game, 0.30);
 
       // Hold U triggers Active Guard

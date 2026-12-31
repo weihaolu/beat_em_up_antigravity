@@ -43,3 +43,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Sprite Reviewer local dependencies & session feedback
+tool/sprite_reviewer/node_modules/
+.sprite-review/

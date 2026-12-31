@@ -142,16 +142,16 @@ class _PauseMovesSummary extends StatelessWidget {
   Widget build(BuildContext context) {
     final rows = touch
         ? const [
-            ('JOYSTICK', 'MOVE ACROSS LANES'),
-            ('J · PUNCH', '4-HIT COMBO / HOLD UP FOR UPPERCUT'),
+            ('JOYSTICK', 'MOVE · DOUBLE-FLICK LEFT/RIGHT TO RUN'),
+            ('J · PUNCH', '4-HIT COMBO / RUN + J FOR BLITZ'),
             ('K · JUMP', 'LEAP SHOCKWAVES / AIR SMASH'),
             ('U · PARRY', 'HOLD GUARD / TAP FOR PERFECT PARRY'),
             ('SHF · DASH', 'STEP-DASH / DASH + J FOR BLITZ'),
-            ('I / L', 'PLASMA CHAIN (5 PIPS) / FLAME & BREAK'),
+            ('I / L', 'PLASMA CHAIN (10 PIPS) / FLAME & BREAK'),
           ]
         : const [
-            ('WASD / ARROWS', 'MOVE · DOUBLE-TAP LEFT/RIGHT TO DASH'),
-            ('J (OR Z)', '4-HIT COMBO · HOLD UP ON 4TH FOR UPPERCUT'),
+            ('WASD / ARROWS', 'MOVE · DOUBLE-TAP LEFT/RIGHT TO RUN'),
+            ('J (OR Z)', '4-HIT COMBO · RUN + J FOR BLITZ / +UP UPPERCUT'),
             ('K (OR X)', 'JUMP + J IN AIR FOR FLYING SMASH'),
             ('U (OR H)', 'HOLD GUARD · TAP JUST IN TIME TO PARRY/REFLECT'),
             ('SHIFT / M', 'EVADE STEP-DASH · PRESS J FOR BLITZ PUNCH'),
@@ -291,11 +291,11 @@ class HowToPlayOverlay extends StatelessWidget {
                         SizedBox(width: 12),
                         Expanded(
                           child: _GuideCard(
-                            title: 'DASH & PARRY',
+                            title: 'RUN, DASH & PARRY',
                             accent: ArcadeColors.green,
                             keys: ['U', 'SHIFT'],
                             bullets: [
-                              'Double-tap Left/Right or SHIFT to evade-dash; press J for BLITZ!',
+                              'Double-tap Left/Right to RUN (press J for BLITZ!); SHIFT for evade-dash.',
                               'Hold U to Guard (75% less damage).',
                               'Tap U right on impact for PERFECT PARRY — stuns armor & reflects orbs!',
                             ],
@@ -308,7 +308,7 @@ class HowToPlayOverlay extends StatelessWidget {
                             accent: ArcadeColors.electric,
                             keys: ['I'],
                             bullets: [
-                              'Each I press fires one orb - tap fast to chain both arms (5 pips).',
+                              'Each I press fires one orb - tap fast to chain both arms (10 pips).',
                               'Pips recharge over time AND refill +1 on Finishers & Parries.',
                               'Punch or Parry magenta enemy orbs to REFLECT them back!',
                             ],

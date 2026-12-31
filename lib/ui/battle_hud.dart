@@ -251,22 +251,32 @@ class _PlayerPlate extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    for (var i = 0; i < data.maxPlasmaCharges; i++) ...[
-                      _PlasmaPip(
-                        width: data.maxPlasmaCharges > 3 ? 19 : 28,
-                        filled: i < data.plasmaCharges,
-                        progress: i == data.plasmaCharges
-                            ? data.plasmaRecharge
-                            : 0.0,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (var i = 0; i < data.maxPlasmaCharges; i++) ...[
+                            Expanded(
+                              child: _PlasmaPip(
+                                filled: i < data.plasmaCharges,
+                                progress: i == data.plasmaCharges
+                                    ? data.plasmaRecharge
+                                    : 0.0,
+                              ),
+                            ),
+                            if (i < data.maxPlasmaCharges - 1)
+                              const SizedBox(width: 2.5),
+                          ],
+                        ],
                       ),
-                      const SizedBox(width: 5),
-                    ],
-                    const Spacer(),
+                    ),
+                    const SizedBox(width: 8),
                     Text(
-                      'FINISH / PARRY +1',
+                      '${data.plasmaCharges}/${data.maxPlasmaCharges}',
                       style: arcadeLabel(
-                        6.0,
-                        color: ArcadeColors.dim,
+                        7.0,
+                        color: data.plasmaReady
+                            ? ArcadeColors.cyan
+                            : ArcadeColors.dim,
                         height: 1.0,
                       ),
                     ),
@@ -285,17 +295,14 @@ class _PlasmaPip extends StatelessWidget {
   const _PlasmaPip({
     required this.filled,
     required this.progress,
-    this.width = 28,
   });
 
   final bool filled;
-  final double width;
   final double progress;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: width,
       height: 8,
       decoration: BoxDecoration(
         color: const Color(0xFF141B30),
@@ -774,7 +781,7 @@ class _ControlsStrip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           const KeyCap('WASD'),
-          Text('MOVE', style: arcadeLabel(7.5, color: ArcadeColors.muted, height: 1)),
+          Text('MOVE / 2x RUN', style: arcadeLabel(7.5, color: ArcadeColors.muted, height: 1)),
           _sep(),
           const KeyCap('J', accent: ArcadeColors.gold),
           Text('COMBO / +UP LAUNCH', style: arcadeLabel(7.5, color: ArcadeColors.gold, height: 1)),

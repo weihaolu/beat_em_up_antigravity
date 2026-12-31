@@ -130,6 +130,75 @@ void main() {
   });
 
   testWidgets(
+    'double-moving right or left triggers sustained faster running and Run + Punch executes BLITZ',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      expect(game.sprites.punchFrames.length, 8);
+      expect(game.sprites.walkStart.length, 8);
+      expect(game.sprites.walkFrames.length, 12);
+      expect(game.sprites.runFrames.length, 12);
+      expect(game.sprites.jumpFrames.length, 12);
+      expect(game.sprites.energyLeftArm.length, 5);
+      expect(game.sprites.energyRightArm.length, 5);
+
+      // Measure baseline walk distance over 0.25s.
+      final walkStartX = game.player.x;
+      game.input.right = true;
+      simulate(game, 0.25);
+      final walkDist = game.player.x - walkStartX;
+      expect(game.player.state, FighterState.walk);
+      game.input.right = false;
+      simulate(game, 0.10);
+
+      // Double-tap right triggers running, which moves faster than walking.
+      game.player.x = 400;
+      game.input.registerDirectionTap(1);
+      simulate(game, 0.05);
+      game.input.registerDirectionTap(1);
+      game.input.right = true;
+      game.update(0.05);
+      expect(game.player.state, FighterState.run);
+      expect(game.player.facing, 1);
+
+      final runStartX = game.player.x;
+      simulate(game, 0.25);
+      final runDist = game.player.x - runStartX;
+      expect(game.player.state, FighterState.run);
+      expect(runDist, greaterThan(walkDist * 1.4));
+
+      // Releasing direction exits run cleanly back to idle.
+      game.input.right = false;
+      simulate(game, 0.10);
+      expect(game.player.state, FighterState.idle);
+
+      // Double-tap left runs to the left and Punch mid-run launches BLITZ.
+      game.player.x = 760;
+      final punk = _enemy(EnemyDefs.punk, 560, 640);
+      game.enemies.add(punk);
+
+      game.input.registerDirectionTap(-1);
+      simulate(game, 0.05);
+      game.input.registerDirectionTap(-1);
+      game.input.left = true;
+      game.update(0.05);
+      expect(game.player.state, FighterState.run);
+      expect(game.player.facing, -1);
+
+      simulate(game, 0.25);
+      expect(game.player.x, lessThan(700));
+      game.input.queueAttack();
+      game.input.left = false;
+      simulate(game, 0.30);
+
+      expect(punk.hp, lessThan(punk.maxHp));
+      expect(punk.state, FighterState.down);
+    },
+  );
+
+  testWidgets(
     'Perfect Parry negates an armored Bruiser strike, stuns him, and grants Rage + Plasma',
     (tester) async {
       final game = await launchHarborGame(tester);
@@ -167,7 +236,8 @@ void main() {
       _clearArena(game);
       final start = game.plasma.charges;
 
-      // Three quick presses queue three orbs.
+      // Three quick presses queue three orbs with fast alternating-arm fire.
+      expect(start, greaterThanOrEqualTo(10));
       game.input.queueEnergy();
       game.update(0.02);
       expect(game.player.state, FighterState.energy);
@@ -178,15 +248,27 @@ void main() {
       game.update(0.02);
       expect(game.plasma.charges, start - 3);
 
-      // First cycle fires on its blast frame, then flows into the other arm.
-      simulate(game, 0.40);
+      // First cycle fires on its blast frame, then flows swiftly into the other arm.
+      simulate(game, kEnergyCycleDuration);
       expect(game.bolts.where((b) => b.fromPlayer).length, 1);
       expect(game.player.energyActiveArm, 1);
-      simulate(game, 0.80);
-      expect(game.bolts.where((b) => b.fromPlayer).length, greaterThanOrEqualTo(2));
+
+      // Additional rapid presses can chain well beyond the old 5-shot limit.
+      final spawned = <PlasmaBolt>{...game.bolts.where((b) => b.fromPlayer)};
+      for (var i = 0; i < 4; i++) {
+        game.input.queueEnergy();
+        game.update(0.02);
+        spawned.addAll(game.bolts.where((b) => b.fromPlayer));
+      }
+      final steps = ((kEnergyCycleDuration * 6 + 0.10) / 0.05).ceil();
+      for (var i = 0; i < steps; i++) {
+        game.update(0.05);
+        spawned.addAll(game.bolts.where((b) => b.fromPlayer));
+      }
+      expect(spawned.length, 7);
 
       // After the queue and the hold expire ROCK returns to idle.
-      simulate(game, 0.9);
+      simulate(game, kEnergyHoldDuration + 0.25);
       expect(game.player.state, FighterState.idle);
     },
   );
