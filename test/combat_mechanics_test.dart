@@ -1,0 +1,312 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:street_fury/game/combat_rules.dart';
+import 'package:street_fury/game/config.dart';
+import 'package:street_fury/game/entities.dart';
+import 'package:street_fury/game/harbor_brawl_game.dart';
+import 'package:street_fury/game/hud_state.dart';
+
+import 'test_harness.dart';
+
+void _enterActive(HarborBrawlGame game) {
+  simulate(game, 2.4);
+  expect(game.phase, GamePhase.active);
+}
+
+void _clearArena(HarborBrawlGame game) {
+  game.enemies.clear();
+  game.pickups.clear();
+  game.bolts.clear();
+  game.shockwaves.clear();
+  game.player
+    ..x = 500
+    ..y = 640
+    ..z = 0
+    ..vz = 0
+    ..vx = 0
+    ..vy = 0
+    ..invuln = 0
+    ..parryWindowTimer = 0
+    ..dashCooldown = 0
+    ..comboQueued = false
+    ..attackStep = 0
+    ..setState(FighterState.idle);
+  game.input.clearHeld();
+  game.input.clearQueued();
+}
+
+Fighter _enemy(EnemyDef def, double x, double y, {double cooldown = 99}) {
+  return Fighter.enemy(
+    def: def,
+    x: x,
+    y: y,
+    side: 1,
+    laneOffset: 0,
+  )..aiCooldown = cooldown;
+}
+
+void main() {
+  testWidgets(
+    '4-hit combo finisher bowls primary target into a second enemy and refills +1 Plasma',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      game.plasma.spend();
+      expect(game.plasma.charges, game.plasma.maxCharges - 1);
+
+      // Give front target enough HP to survive hits 1-3 and get launched on hit 4!
+      final front = _enemy(EnemyDefs.bruiser, 580, 640);
+      final rear = _enemy(EnemyDefs.punk, 670, 640);
+      game.enemies.addAll([front, rear]);
+
+      for (var i = 0; i < 30; i++) {
+        game.input.queueAttack();
+        simulate(game, 0.05);
+        if (front.state == FighterState.down) break;
+      }
+
+      expect(front.state, FighterState.down);
+      expect(
+        game.plasma.charges,
+        game.plasma.maxCharges,
+        reason: 'landing the 4th-hit finisher grants +1 Plasma charge',
+      );
+
+      // Let the flying bruiser bowl through the punk standing behind him!
+      game.input.clearQueued();
+      simulate(game, 0.45);
+      expect(
+        rear.hp,
+        lessThan(rear.maxHp),
+        reason: 'rear enemy should take collateral body-bowling damage',
+      );
+      expect(rear.state, FighterState.down);
+    },
+  );
+
+  testWidgets('holding UP on the 4th hit triggers SKYWARD Rising Uppercut', (
+    tester,
+  ) async {
+    final game = await launchHarborGame(tester);
+    _enterActive(game);
+    _clearArena(game);
+
+    final target = _enemy(EnemyDefs.bruiser, 576, 640);
+    game.enemies.add(target);
+
+    game.input.up = true;
+    for (var i = 0; i < 30; i++) {
+      // Keep ROCK aligned on the lane while chaining to hit 4.
+      game.player.y = 640;
+      game.input.queueAttack();
+      simulate(game, 0.05);
+      if (target.z > 40) break;
+    }
+    game.input.up = false;
+
+    expect(target.state, FighterState.down);
+    expect(target.z, greaterThan(40));
+  });
+
+  testWidgets('Step-Dash + Punch executes Dash BLITZ attack', (tester) async {
+    final game = await launchHarborGame(tester);
+    _enterActive(game);
+    _clearArena(game);
+
+    final punk = _enemy(EnemyDefs.punk, 675, 640);
+    game.enemies.add(punk);
+
+    game.input.queueDash(1);
+    simulate(game, 0.05);
+    expect(game.player.state, FighterState.dash);
+
+    simulate(game, 0.05);
+    game.input.queueAttack();
+    simulate(game, 0.25);
+
+    expect(punk.hp, lessThan(punk.maxHp));
+    expect(punk.state, FighterState.down);
+  });
+
+  testWidgets(
+    'Perfect Parry negates an armored Bruiser strike, stuns him, and grants Rage + Plasma',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+      game.plasma.spend();
+
+      final bruiser = _enemy(EnemyDefs.bruiser, 572, 640, cooldown: 0);
+      game.enemies.add(bruiser);
+
+      // Step into windup.
+      simulate(game, 0.05);
+      expect(bruiser.state, FighterState.windup);
+      expect(bruiser.isArmored, isTrue);
+
+      // Advance close to impact, then tap Guard for Perfect Parry!
+      simulate(game, 0.35);
+      game.input.setGuard(true);
+      simulate(game, 0.20);
+
+      expect(game.player.hp, game.player.maxHp);
+      expect(game.parriesLanded, 1);
+      expect(bruiser.state, FighterState.stunned);
+      expect(bruiser.isArmored, isFalse);
+      expect(game.rage.value, greaterThanOrEqualTo(18));
+      expect(game.plasma.charges, game.plasma.maxCharges);
+    },
+  );
+
+  testWidgets(
+    'every ENERGY press fires exactly one orb, alternating shooting arms',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+      final start = game.plasma.charges;
+
+      // Three quick presses queue three orbs.
+      game.input.queueEnergy();
+      game.update(0.02);
+      expect(game.player.state, FighterState.energy);
+      expect(game.player.energyActiveArm, 0);
+      game.input.queueEnergy();
+      game.update(0.02);
+      game.input.queueEnergy();
+      game.update(0.02);
+      expect(game.plasma.charges, start - 3);
+
+      // First cycle fires on its blast frame, then flows into the other arm.
+      simulate(game, 0.40);
+      expect(game.bolts.where((b) => b.fromPlayer).length, 1);
+      expect(game.player.energyActiveArm, 1);
+      simulate(game, 0.80);
+      expect(game.bolts.where((b) => b.fromPlayer).length, greaterThanOrEqualTo(2));
+
+      // After the queue and the hold expire ROCK returns to idle.
+      simulate(game, 0.9);
+      expect(game.player.state, FighterState.idle);
+    },
+  );
+
+  testWidgets(
+    'orbs launch slow, accelerate to cruise speed, and dissolve on a single hit',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+      game.player.facing = 1;
+
+      final punk = _enemy(EnemyDefs.punk, 820, 640);
+      game.enemies.add(punk);
+      game.input.queueEnergy();
+      game.update(0.02);
+      for (var i = 0; i < 20 && game.bolts.isEmpty; i++) {
+        game.update(0.02);
+      }
+      expect(game.bolts, isNotEmpty);
+      final orb = game.bolts.first;
+      expect(orb.vx.abs(), lessThan(kEnergyOrbSpeed));
+      for (var i = 0; i < 12; i++) {
+        game.update(0.02);
+      }
+      expect(orb.consumed || orb.vx.abs() >= kEnergyOrbSpeed - 1, isTrue);
+
+      for (var i = 0; i < 30 && !orb.consumed; i++) {
+        game.update(0.02);
+      }
+      expect(orb.consumed, isTrue);
+      final hpAfterHit = punk.hp;
+      expect(hpAfterHit, lessThan(punk.maxHp));
+      // The dissolving orb stays briefly but never deals damage again.
+      game.update(0.05);
+      expect(game.bolts.contains(orb), isTrue);
+      expect(punk.hp, hpAfterHit);
+      simulate(game, 0.3);
+      expect(game.bolts.contains(orb), isFalse);
+    },
+  );
+
+  testWidgets(
+    'punching an incoming enemy PlasmaBolt REFLECTS it back into the Striker',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      final striker = _enemy(EnemyDefs.striker, 740, 640);
+      game.enemies.add(striker);
+      game.bolts.add(
+        PlasmaBolt(
+          x: 590,
+          y: 640,
+          z: 100,
+          facing: -1,
+          vx: -420,
+          fromPlayer: false,
+          damage: 12,
+        ),
+      );
+
+      game.input.queueAttack();
+      simulate(game, 0.15);
+
+      expect(game.reflectionsLanded, 1);
+      expect(game.bolts.first.fromPlayer, isTrue);
+      expect(game.bolts.first.reflected, isTrue);
+      expect(game.bolts.first.vx, greaterThan(0));
+
+      simulate(game, 0.35);
+      expect(striker.hp, lessThan(striker.maxHp));
+      expect(striker.state, FighterState.down);
+    },
+  );
+
+  testWidgets(
+    'BLITZ BREAK spends 50% Rage while hurt to escape hitstun and knock foes back',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      final punk = _enemy(EnemyDefs.punk, 566, 640, cooldown: 0);
+      game.enemies.add(punk);
+      game.rage.gain(60);
+
+      // Let the punk land a melee punch to put ROCK into hurt state.
+      for (var i = 0; i < 16 && game.player.state != FighterState.hurt; i++) {
+        simulate(game, 0.05);
+      }
+      expect(game.player.state, FighterState.hurt);
+
+      game.input.queueSpecial();
+      simulate(game, 0.10);
+
+      expect(game.player.state, FighterState.idle);
+      expect(game.hud.value.breakToken, 1);
+      expect(punk.state, FighterState.down);
+      expect(game.rage.value, lessThan(30));
+    },
+  );
+
+  testWidgets(
+    'Big Malik enters Phase-2 Overdrive below 45% HP and spawns backup',
+    (tester) async {
+      final game = await launchHarborGame(tester);
+      _enterActive(game);
+      _clearArena(game);
+
+      final malik = _enemy(EnemyDefs.kingpin, 578, 640);
+      malik.hp = malik.maxHp * 0.46;
+      game.enemies.add(malik);
+
+      game.input.queueAttack();
+      simulate(game, 0.20);
+
+      expect(malik.enraged, isTrue);
+      expect(game.enemies.length, greaterThanOrEqualTo(3));
+    },
+  );
+}
