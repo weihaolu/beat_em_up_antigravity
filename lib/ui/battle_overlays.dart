@@ -146,7 +146,7 @@ class _PauseMovesSummary extends StatelessWidget {
             ('J · PUNCH', 'RIGHT PUNCH → LEFT UPPERCUT → RIGHT SWING'),
             ('K · JUMP', 'LEAP SHOCKWAVES / AIR FLYING KICK (K + J)'),
             ('U · GUARD', 'HOLD BLOCK · TAP ON GOLD "COUNTER!" TO COUNTER'),
-            ('SHF · DASH', 'DODGE CRIMSON "! DODGE !" / DASH + J BLITZ'),
+            ('U + STICK · DASH', 'HOLD GUARD + FLICK TO DASH · DASH + J BLITZ'),
             ('I / L', 'PLASMA CHAIN (10 PIPS) / FLAME & BREAK'),
           ]
         : const [
@@ -154,7 +154,7 @@ class _PauseMovesSummary extends StatelessWidget {
             ('J (OR Z)', 'RIGHT PUNCH → LEFT UPPERCUT → RIGHT SWING'),
             ('K (OR X)', 'JUMP + J IN AIR FOR FLYING JUMP KICK'),
             ('U (OR H)', 'HOLD GUARD · TAP ON GOLD "COUNTER!" TO COUNTER'),
-            ('SHIFT / M', 'DODGE CRIMSON "! DODGE !" · PRESS J FOR BLITZ'),
+            ('U + LEFT/RIGHT', 'DASH: DODGE CRIMSON "! DODGE !" · PRESS J FOR BLITZ'),
             ('I / L', 'I: PLASMA BOLTS · L: FLAME (100%) / BREAK (50%)'),
           ];
     return Container(
@@ -293,10 +293,10 @@ class HowToPlayOverlay extends StatelessWidget {
                           child: _GuideCard(
                             title: 'COUNTER & DODGE',
                             accent: ArcadeColors.green,
-                            keys: ['U', 'SHIFT'],
+                            keys: ['U', 'U+←→'],
                             bullets: [
                               'Gold "COUNTER!" glint: crushes hold-guard — tap U to launch a Counter Strike!',
-                              'Crimson "! DODGE !" flash: unblockable — evade with SHIFT Dash or Jump!',
+                              'Crimson "! DODGE !" flash: unblockable — evade with Dash (hold U + Left/Right) or Jump!',
                               'Double-tap Left/Right to RUN (press J for BLITZ!); manual aim — no auto-turn.',
                             ],
                           ),

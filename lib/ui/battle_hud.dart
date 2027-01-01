@@ -792,7 +792,7 @@ class _ControlsStrip extends StatelessWidget {
           const KeyCap('U', accent: ArcadeColors.green),
           Text('GUARD / PARRY', style: arcadeLabel(7.5, color: ArcadeColors.green, height: 1)),
           _sep(),
-          const KeyCap('SHIFT', accent: ArcadeColors.cyan),
+          const KeyCap('U+←→', accent: ArcadeColors.cyan),
           Text('DASH', style: arcadeLabel(7.5, color: ArcadeColors.cyan, height: 1)),
           _sep(),
           const KeyCap('I', accent: ArcadeColors.electric),

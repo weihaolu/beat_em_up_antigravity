@@ -51,6 +51,8 @@ class _StreetFuryAppState extends State<StreetFuryApp> {
 
   void _onTitleInteraction() {
     _audio.playMusic('bgm_title.mp3', volume: 0.46);
+    // Warm the SFX voice pool while the player is still on the title screen.
+    _audio.preloadSfx();
   }
 
   void _selectDifficulty(Difficulty next) {

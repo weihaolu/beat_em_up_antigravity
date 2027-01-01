@@ -24,6 +24,75 @@ void paintArcadeText(
   bool shadow = true,
 }) {
   if (alpha <= 0.01 || text.isEmpty) return;
+  final key = Object.hash(
+    text,
+    fontSize,
+    color,
+    stroke,
+    strokeWidth,
+    letterSpacing,
+    fontFamily,
+    shadow,
+  );
+  // Text layout is expensive: reuse laid-out painters across frames (LRU) and
+  // apply per-frame fades with a small alpha layer instead of re-layouting.
+  var painters = _arcadeTextCache.remove(key);
+  painters ??= _layoutArcadeText(
+    text,
+    fontSize: fontSize,
+    color: color,
+    stroke: stroke,
+    strokeWidth: strokeWidth,
+    letterSpacing: letterSpacing,
+    fontFamily: fontFamily,
+    shadow: shadow,
+  );
+  _arcadeTextCache[key] = painters;
+  if (_arcadeTextCache.length > 96) {
+    final evicted = _arcadeTextCache.remove(_arcadeTextCache.keys.first);
+    evicted?.fill.dispose();
+    evicted?.stroke.dispose();
+  }
+  final fill = painters.fill;
+
+  canvas.save();
+  canvas.translate(center.dx, center.dy);
+  if (rotation != 0) canvas.rotate(rotation);
+  if (scale != 1) canvas.scale(scale);
+  final offset = Offset(-fill.width / 2, -fill.height / 2);
+  final fade = alpha < 0.995;
+  if (fade) {
+    final pad = strokeWidth + fontSize * 0.2;
+    canvas.saveLayer(
+      Rect.fromLTWH(
+        offset.dx - pad,
+        offset.dy - pad,
+        fill.width + pad * 2,
+        fill.height + pad * 2,
+      ),
+      Paint()..color = Color.fromRGBO(0, 0, 0, alpha.clamp(0.0, 1.0)),
+    );
+  }
+  painters.stroke.paint(canvas, offset);
+  fill.paint(canvas, offset);
+  if (fade) canvas.restore();
+  canvas.restore();
+}
+
+/// Insertion-ordered map used as a small LRU of laid-out arcade text.
+final Map<int, ({TextPainter fill, TextPainter stroke})> _arcadeTextCache =
+    <int, ({TextPainter fill, TextPainter stroke})>{};
+
+({TextPainter fill, TextPainter stroke}) _layoutArcadeText(
+  String text, {
+  required double fontSize,
+  required Color color,
+  required Color stroke,
+  required double strokeWidth,
+  required double letterSpacing,
+  required String fontFamily,
+  required bool shadow,
+}) {
   final weight = fontFamily == 'PressStart' ? FontWeight.w400 : FontWeight.w700;
   final base = TextStyle(
     fontFamily: fontFamily,
@@ -36,11 +105,11 @@ void paintArcadeText(
     text: TextSpan(
       text: text,
       style: base.copyWith(
-        color: color.withValues(alpha: alpha),
+        color: color,
         shadows: shadow
             ? [
                 Shadow(
-                  color: const Color(0xFF06070F).withValues(alpha: 0.9 * alpha),
+                  color: const Color(0xFF06070F).withValues(alpha: 0.9),
                   offset: Offset(fontSize * 0.07, fontSize * 0.09),
                 ),
               ]
@@ -57,20 +126,12 @@ void paintArcadeText(
           ..style = PaintingStyle.stroke
           ..strokeWidth = strokeWidth
           ..strokeJoin = StrokeJoin.round
-          ..color = stroke.withValues(alpha: alpha),
+          ..color = stroke,
       ),
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-
-  canvas.save();
-  canvas.translate(center.dx, center.dy);
-  if (rotation != 0) canvas.rotate(rotation);
-  if (scale != 1) canvas.scale(scale);
-  final offset = Offset(-fill.width / 2, -fill.height / 2);
-  strokePainter.paint(canvas, offset);
-  fill.paint(canvas, offset);
-  canvas.restore();
+  return (fill: fill, stroke: strokePainter);
 }
 
 abstract class Vfx {

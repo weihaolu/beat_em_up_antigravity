@@ -4,7 +4,8 @@ import '../game/input_buffer.dart';
 import 'arcade_theme.dart';
 
 /// Finger-down mobile touch overlay: floating analog joystick bottom-left and
-/// PUNCH / JUMP / PARRY / DASH / PLASMA / FLAME cluster bottom-right.
+/// PUNCH / JUMP / PARRY / PLASMA / FLAME cluster bottom-right.
+/// Step-Dash = hold PARRY and flick the joystick left/right.
 class TouchControls extends StatelessWidget {
   const TouchControls({
     super.key,
@@ -32,18 +33,6 @@ class TouchControls extends StatelessWidget {
             height: 232,
             child: Stack(
               children: [
-                // DASH button
-                Positioned(
-                  left: 0,
-                  bottom: 62,
-                  child: _ActionButton(
-                    letter: 'SHF',
-                    caption: 'DASH',
-                    size: 64,
-                    accent: ArcadeColors.cyan,
-                    onDown: input.queueDash,
-                  ),
-                ),
                 // JUMP button
                 Positioned(
                   left: 52,

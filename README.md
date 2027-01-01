@@ -35,7 +35,7 @@ flutter build web --release --no-web-resources-cdn --no-pub
 | Action | Keyboard | Mobile Touch |
 |---|---|---|
 | Move across lanes | `W A S D` or Arrow Keys | Floating analog gold joystick |
-| Evade Step-Dash (i-frames) | Double-tap `Left`/`Right`, `Shift`, or `M` | `SHF` Dash button |
+| Evade Step-Dash (i-frames) | Hold `U` (Guard) + press `Left`/`Right` | Hold `PARRY` + flick joystick left/right |
 | Dash-Punch (`BLITZ!`) | `J` during Step-Dash | `J` during Dash |
 | 4-Hit Bowling Combo (`POW → BAM → CRACK → BOOM!`) | `J` (or `Z`) × 4 | `J` button |
 | Rising Uppercut Launcher (`SKYWARD!`) | Hold `W`/`Up` + 4th `J` | Tilt Up + 4th `J` |
@@ -54,7 +54,7 @@ flutter build web --release --no-web-resources-cdn --no-pub
 ### 1. Expressive Arcade Combat Engine
 - **150 ms Input Buffering + Hitstop Freeze-Frames**: Melee strikes pause on impact while targets vibrate horizontally, without ever swallowing your next buffered input.
 - **4-Hit Combo + Directional `SKYWARD!` Uppercut + Air Juggling**: Launch enemies skyward and juggle them mid-air for bonus style and score, or bowl launched bodies horizontally through crowds (`BOWLED!`).
-- **Step-Dash (`Shift` / Double-Tap) & `BLITZ!` Dash-Punch**: Cross up enemies with electric-cyan motion afterimages and cancel attacks into dashes or jumps.
+- **Step-Dash (Hold Guard + Direction) & `BLITZ!` Dash-Punch**: Cross up enemies with electric-cyan motion afterimages and cancel attacks into dashes or jumps.
 - **Active Guard & Perfect Parry (`U`)**: Hold to absorb 75% of incoming damage with non-lethal light chip; tap just before impact to trigger a **Perfect Parry** that negates 100% of damage, staggers even armored heavy enemies (`1.25×` counter-damage), and refunds Rage + Plasma.
 - **Projectile Deflection (`REFLECT!`)**: Bat or parry enemy magenta plasma bolts right back across the street at `1.18×` speed for explosive knockdown damage.
 - **Tactical 5-Pip Plasma Chain**: Every press of `I` fires exactly one blue orb. Tap repeatedly and ROCK alternates his two shooting arms (top-row ↔ bottom-row cycle, 0.40 s per shot) with no idle or wind-up reset between shots; stop pressing and he holds the recoil pose briefly. Jump, dash or FLAME FLUTTER cancel the chain after a shot (unfired queued orbs are refunded). Pips recharge over time and **instantly refill `+1` whenever you land a Combo Finisher, Dash Blitz, Perfect Parry, or Reflection**.

@@ -97,11 +97,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
     LogicalKeyboardKey.keyU,
     LogicalKeyboardKey.keyH,
   };
-  static final Set<LogicalKeyboardKey> _dashKeys = {
-    LogicalKeyboardKey.shiftLeft,
-    LogicalKeyboardKey.shiftRight,
-    LogicalKeyboardKey.keyM,
-  };
   static final Set<LogicalKeyboardKey> _pauseKeys = {
     LogicalKeyboardKey.escape,
     LogicalKeyboardKey.keyP,
@@ -232,7 +227,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
         _specialKeys.contains(key) ||
         _energyKeys.contains(key) ||
         _guardKeys.contains(key) ||
-        _dashKeys.contains(key) ||
         _pauseKeys.contains(key);
   }
 
@@ -283,8 +277,6 @@ class _GameScreenState extends State<GameScreen> with WidgetsBindingObserver {
       input.queueSpecial();
     } else if (_energyKeys.contains(key)) {
       input.queueEnergy();
-    } else if (_dashKeys.contains(key)) {
-      input.queueDash();
     } else {
       if (_leftKeys.contains(key) && !_heldKeys.contains(key)) {
         input.registerDirectionTap(-1);

@@ -47,7 +47,7 @@ void main() {
   );
 
   testWidgets(
-    'keyboard double-tap run, shift dash, guard, pause, resume, and quit to title work cleanly',
+    'keyboard double-tap run, guard + direction dash, guard, pause, resume, and quit to title work cleanly',
     (tester) async {
       final game = await launchHarborGame(tester, viaKeyboard: true);
       simulate(game, 2.4);
@@ -67,10 +67,23 @@ void main() {
       simulate(game, 0.20);
       expect(game.player.state, FighterState.idle);
 
-      // Shift still triggers Step-Dash
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      // Holding GUARD (U) and pressing a direction triggers a Step-Dash that way
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyU);
+      game.update(0.05);
+      expect(game.player.state, FighterState.guard);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.keyA);
       game.update(0.05);
       expect(game.player.state, FighterState.dash);
+      expect(game.player.facing, -1);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyA);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.keyU);
+      simulate(game, 0.40);
+      expect(game.player.state, FighterState.idle);
+
+      // Shift no longer dashes on its own
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      game.update(0.05);
+      expect(game.player.state, isNot(FighterState.dash));
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
       simulate(game, 0.30);
 

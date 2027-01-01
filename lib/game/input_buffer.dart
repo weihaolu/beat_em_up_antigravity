@@ -82,8 +82,17 @@ class InputBuffer {
     guardHeld = held;
   }
 
-  /// Registers a directional press/flick to trigger arcade double-tap running.
+  /// Registers a fresh left/right press or stick flick.
+  ///
+  /// While GUARD is held, a fresh direction triggers a Step-Dash that way
+  /// (guard + direction = dash). Otherwise it feeds the double-tap run detector.
   void registerDirectionTap(int dir) {
+    if (dir != 0 && guardHeld) {
+      queueDash(dir > 0 ? 1 : -1);
+      _lastTapDir = 0;
+      _doubleTapTimer = 0;
+      return;
+    }
     if (dir != 0 && dir == _lastTapDir && _doubleTapTimer > 0) {
       queueRun(dir);
       _lastTapDir = 0;
