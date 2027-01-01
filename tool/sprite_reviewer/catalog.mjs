@@ -270,6 +270,7 @@ function buildAnimation(workspaceRoot, def) {
       frameNumber: i + 1,
       totalFrames: def.frames.length,
       role: spec.role || `Frame ${i + 1}`,
+      durationMs: spec.durationMs ?? null,
       figureHeight: spec.figureHeight ?? def.figureHeight ?? null,
       anchor: spec.anchor ?? def.anchor ?? { x: 0.5, y: 1.0 },
       muzzle: spec.muzzle ?? null,
@@ -463,11 +464,11 @@ export function buildSpriteCatalog(workspaceRoot) {
   ];
   const uppercutRoles = [
     'From Right Punch End (punch_05)',
-    'Right Pullback & Uppercut Start',
-    'Mid-Turn & Low-Chest Scoop',
-    'Mid-Chest Rising Drive',
-    'Collarbone Surging Drive',
-    'Chin-Height Peak (End → Swing Start)',
+    'Anticipation · Spring Coil',
+    'Explosive Mid-Arc Snap Launch',
+    'CHIN-HEIGHT IMPACT! (Active Key)',
+    'Apex Overshoot & Overlap',
+    'Heavy Grounded Settle (→ Swing)',
   ];
   const swingRoles = [
     'From Uppercut End (uppercut_05)',
@@ -500,6 +501,12 @@ export function buildSpriteCatalog(workspaceRoot) {
     'Kick Retract / Descent',
   ];
 
+  const punchDurations = [48, 28, 26, 22, 92, 58, 42, 55];
+  const uppercutDurations = [28, 62, 28, 135, 64, 70];
+  const swingDurations = [40, 44, 52, 24, 118, 66, 52, 62];
+  const counterDurations = [45, 38, 36, 26, 130, 65];
+  const jumpKickDurations = [48, 26, 145, 65];
+
   const defs = [
     // ---- CHARACTER ----
     {
@@ -525,16 +532,17 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Combo 1 · Right Punch',
       shortName: `1: R-Punch (${punchFiles.length})`,
       category: 'character',
-      fps: 20,
+      fps: 22,
       loop: true,
       figureHeight: figPunch,
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
-      description: `${punchFiles.length}-frame Combo Hit 1 straight-cross Right Punch (340x270, figureHeight ${figPunch}).`,
+      description: `${punchFiles.length}-frame Combo Hit 1 straight-cross Right Punch with whip-snap impact timing (340x270, figureHeight ${figPunch}).`,
       frames: punchFiles.map((file, i) => ({
         file,
         role: punchRoles[i] || `Punch ${i + 1}`,
+        durationMs: punchDurations[i] ?? null,
       })),
     },
     {
@@ -542,16 +550,17 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Combo 2 · Left Uppercut',
       shortName: `2: Uppercut (${uppercutFiles.length})`,
       category: 'character',
-      fps: 12,
+      fps: 20,
       loop: true,
       figureHeight: figPunch,
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
-      description: `${uppercutFiles.length}-frame Combo Hit 2 chin-height Left Uppercut starting directly from punch_05 and ending on the chin-height peak (hands straight off to swing_00, no ready reset).`,
+      description: `${uppercutFiles.length}-frame Capcom-structured Combo Hit 2 chin-height Left Uppercut: Spring Coil (62ms) → Explosive Snap (28ms) → Full-Power Chin IMPACT! (135ms) → Apex Overshoot (64ms) → Grounded Settle (70ms).`,
       frames: uppercutFiles.map((file, i) => ({
         file,
         role: uppercutRoles[i] || `Uppercut ${i + 1}`,
+        durationMs: uppercutDurations[i] ?? null,
       })),
     },
     {
@@ -559,16 +568,17 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Combo 3 · Right Swing',
       shortName: `3: R-Swing (${swingFiles.length})`,
       category: 'character',
-      fps: 15,
+      fps: 18,
       loop: true,
       figureHeight: figPunch,
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
-      description: `${swingFiles.length}-frame Combo Hit 3 shoulder-height Right Swing starting directly from uppercut_05 (340x270, figureHeight ${figPunch}).`,
+      description: `${swingFiles.length}-frame Combo Hit 3 shoulder-height Right Swing starting directly from uppercut_05 with heavy whip-snap timing (340x270, figureHeight ${figPunch}).`,
       frames: swingFiles.map((file, i) => ({
         file,
         role: swingRoles[i] || `Swing ${i + 1}`,
+        durationMs: swingDurations[i] ?? null,
       })),
     },
     {
@@ -576,26 +586,29 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Full 3-Hit Combo Chain',
       shortName: 'Combo Chain (18)',
       category: 'character',
-      fps: 16,
+      fps: 20,
       loop: true,
       figureHeight: figPunch,
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
       description:
-        'Unbroken 3-hit combo playback: Right Punch (00-05) → Left Uppercut (01-05, chin-height) → Right Swing (01-07, shoulder-height).',
+        'Unbroken 3-hit combo playback with true in-game whip-snap frame holds: Right Punch (00-05) → Left Uppercut (01-05) → Right Swing (01-07).',
       frames: [
         ...punchFiles.slice(0, 6).map((file, i) => ({
           file,
           role: `1·Punch · ${punchRoles[i] || i + 1}`,
+          durationMs: punchDurations[i] ?? null,
         })),
         ...uppercutFiles.slice(1, 6).map((file, i) => ({
           file,
           role: `2·Uppercut · ${uppercutRoles[i + 1] || i + 2}`,
+          durationMs: uppercutDurations[i + 1] ?? null,
         })),
         ...swingFiles.slice(1).map((file, i) => ({
           file,
           role: `3·Swing · ${swingRoles[i + 1] || i + 2}`,
+          durationMs: swingDurations[i + 1] ?? null,
         })),
       ],
     },
@@ -621,7 +634,7 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Parry Counter Strike',
       shortName: `Counter (${counterFiles.length})`,
       category: 'character',
-      fps: 16,
+      fps: 18,
       loop: true,
       figureHeight: figPunch,
       tintGroup: 'character',
@@ -631,6 +644,7 @@ export function buildSpriteCatalog(workspaceRoot) {
       frames: counterFiles.map((file, i) => ({
         file,
         role: counterRoles[i] || `Counter ${i + 1}`,
+        durationMs: counterDurations[i] ?? null,
       })),
     },
     {
@@ -638,7 +652,7 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Flying Jump Kick',
       shortName: `Jump Kick (${jumpKickFiles.length})`,
       category: 'character',
-      fps: 12,
+      fps: 14,
       loop: true,
       figureHeight: figJump,
       tintGroup: 'character',
@@ -648,6 +662,7 @@ export function buildSpriteCatalog(workspaceRoot) {
       frames: jumpKickFiles.map((file, i) => ({
         file,
         role: jumpKickRoles[i] || `Jump Kick ${i + 1}`,
+        durationMs: jumpKickDurations[i] ?? null,
       })),
     },
     {

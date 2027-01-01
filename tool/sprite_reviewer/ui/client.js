@@ -123,6 +123,23 @@ function getEffectiveFps(anim) {
   return Math.max(0.5, base * state.speed);
 }
 
+function hasWeightedTiming(anim) {
+  return Boolean(
+    state.customFps == null &&
+      anim?.frames?.some((f) => Number.isFinite(f.durationMs) && f.durationMs > 0)
+  );
+}
+
+function getFrameDurationMs(anim, frameIndex = state.frameIndex) {
+  if (state.customFps == null) {
+    const f = anim?.frames?.[frameIndex];
+    if (f && Number.isFinite(f.durationMs) && f.durationMs > 0) {
+      return Math.max(8, f.durationMs / Math.max(0.05, state.speed));
+    }
+  }
+  return 1000 / getEffectiveFps(anim);
+}
+
 async function copyTextToClipboard(text) {
   try {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1501,13 +1518,16 @@ function startLoop() {
 
     const anim = getCurrentAnim();
     if (state.playing && anim && anim.frames.length > 1) {
-      const frameMs = 1000 / getEffectiveFps(anim);
       state.accumMs += dt;
-      if (state.accumMs >= frameMs) {
-        const steps = Math.floor(state.accumMs / frameMs);
-        state.accumMs -= steps * frameMs;
-        advanceFrame(steps, true);
+      let guard = 0;
+      while (state.playing && guard < 8) {
+        const frameMs = getFrameDurationMs(anim, state.frameIndex);
+        if (state.accumMs < frameMs) break;
+        state.accumMs -= frameMs;
+        advanceFrame(1, true);
+        guard += 1;
       }
+      if (guard >= 8) state.accumMs = 0;
     }
     requestAnimationFrame(step);
   };
@@ -2039,8 +2059,13 @@ function updateTransportButtons() {
   }
   const fpsEl = document.getElementById('fpsReadout');
   if (fpsEl && anim) {
-    const fps = getEffectiveFps(anim);
-    fpsEl.textContent = `${fps.toFixed(1)} fps · ${Math.round(1000 / fps)}ms`;
+    if (hasWeightedTiming(anim)) {
+      const curMs = Math.round(getFrameDurationMs(anim, state.frameIndex));
+      fpsEl.textContent = `whip · ${curMs}ms`;
+    } else {
+      const fps = getEffectiveFps(anim);
+      fpsEl.textContent = `${fps.toFixed(1)} fps · ${Math.round(1000 / fps)}ms`;
+    }
   }
   const btnFlag = document.getElementById('btnFlagCurrent');
   if (btnFlag && frame) {

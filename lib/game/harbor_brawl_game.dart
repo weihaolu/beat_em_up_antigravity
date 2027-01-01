@@ -873,31 +873,51 @@ class HarborBrawlGame extends FlameGame {
 
     if (!p.attackHitDone && p.stateTime >= spec.activeAt) {
       p.attackHitDone = true;
+      final prevX = p.x;
       p.x = _clampToView(p.x + p.facing * spec.lunge, 42);
-      _sfx('whoosh.wav', volume: 0.36);
 
       final depth = depthScaleAt(p.y);
       final heavyArc = spec.knockdown || spec.damage >= 18;
       final isUpper = spec.tag == 'left_uppercut' || spec.tag == 'uppercut';
       final isSkyward = spec.tag == 'uppercut';
       final isSwing = spec.tag == 'right_swing' || spec.tag == 'blitz';
+      _sfx('whoosh.wav', volume: (isUpper || isSwing) ? 0.52 : 0.36);
+
       if (isUpper || isSwing) {
-        _spawnDust(p.x - p.facing * 14, p.y, 2);
+        _spawnDust(prevX - p.facing * 12, p.y, isUpper ? 3 : 2);
+      }
+      if (isUpper) {
+        // Crisp 85ms speed-ghost of the mid-arc launch frame sells explosive upward snap.
+        _fxBack.add(
+          AfterimageVfx(
+            sprite: sprites.uppercutFrames[2],
+            x: prevX + p.facing * (spec.lunge * 0.35),
+            y: p.y,
+            z: p.z,
+            facing: p.facing,
+            figureHeight: GameSprites.punchFigureHeight,
+            color: _gold,
+            sourceWidth: GameSprites.actionWidth,
+            sourceHeight: GameSprites.uppercutHeight,
+            life: 0.085,
+            alphaScale: 0.44,
+          ),
+        );
       }
       _fxFront.add(
         SwingArcVfx(
-          x: p.x + p.facing * (isSwing ? 38 : (isUpper ? 36 : 26)),
-          y: p.y - (isSkyward ? 124 : (isUpper ? 110 : 108)) * depth,
+          x: p.x + p.facing * (isSwing ? 38 : (isUpper ? 34 : 26)),
+          y: p.y - (isSkyward ? 126 : (isUpper ? 116 : 108)) * depth,
           facing: p.facing,
-          radius: isSwing ? 82 : (isSkyward ? 74 : (isUpper ? 64 : 56)),
+          radius: isSwing ? 82 : (isSkyward ? 76 : (isUpper ? 66 : 56)),
           color: isSwing
               ? _flameHot
               : (isUpper ? _gold : _cyanHot),
-          thickness: isSwing ? 15 : (isUpper ? 14 : 10),
-          startAngle: isUpper ? 0.65 : (isSwing ? -1.05 : -0.95),
-          sweep: isUpper ? -1.90 : (isSwing ? 2.05 : 1.75),
-          verticalScale: isUpper ? 0.96 : (isSwing ? 0.48 : 0.72),
-          life: heavyArc ? 0.18 : 0.13,
+          thickness: isSwing ? 15 : (isUpper ? 16 : 10),
+          startAngle: isUpper ? 0.95 : (isSwing ? -1.05 : -0.95),
+          sweep: isUpper ? -1.85 : (isSwing ? 2.05 : 1.75),
+          verticalScale: isUpper ? 1.05 : (isSwing ? 0.48 : 0.72),
+          life: isUpper ? 0.13 : (heavyArc ? 0.17 : 0.13),
         ),
       );
 
@@ -2233,7 +2253,8 @@ class HarborBrawlGame extends FlameGame {
   }) {
     if (enemy.hp <= 0) return;
 
-    final wasAirborne = enemy.z > 16;
+    final wasAirborne = enemy.state == FighterState.down && enemy.z > 16;
+    final isUpperHit = moveTag == 'left_uppercut' || moveTag == 'uppercut';
     final bonusStyle = wasAirborne ? 1.75 : (knockdown ? 1.35 : 1.0);
     final comboNow = combo.registerHit(moveTag: moveTag, baseStyle: bonusStyle);
 
@@ -2250,7 +2271,8 @@ class HarborBrawlGame extends FlameGame {
     enemy.hitFlash = energy ? 0.08 : (special ? (knockdown ? 0.11 : 0.0) : 0.13);
 
     final depth = depthScaleAt(enemy.y);
-    final hitY = enemy.y - enemy.z - 112 * enemy.size * depth;
+    final hitY =
+        enemy.y - enemy.z - (isUpperHit ? 124 : 112) * enemy.size * depth;
     final hitX = enemy.x - dir * 8 * enemy.size;
     final heavy = !energy && (knockdown || effectiveDamage >= 18);
 
@@ -2262,6 +2284,7 @@ class HarborBrawlGame extends FlameGame {
       heavy: heavy,
       special: special,
       energy: energy,
+      upward: isUpperHit,
     );
     if (wasAirborne && !special) {
       _fxFront.add(
@@ -2382,7 +2405,9 @@ class HarborBrawlGame extends FlameGame {
         _knockDownEnemy(
           enemy,
           dir,
-          launchVx: wasAirborne ? math.min(launchVx, 210) : launchVx,
+          launchVx: (!knockdown && wasAirborne)
+              ? math.min(launchVx, 210)
+              : launchVx,
           launchVz: wasAirborne ? math.max(launchVz, 240) : launchVz,
           bowlsEnemies: bowlsEnemies,
           lethal: false,
@@ -2390,10 +2415,19 @@ class HarborBrawlGame extends FlameGame {
         if (hitstop > 0 && !special) _hitstop(hitstop);
       } else {
         enemy.setState(FighterState.hurt);
-        enemy.hurtTimer = enemy.isBoss ? 0.18 : 0.25;
+        final chinPop = launchVz > 0 && !energy;
+        enemy.hurtTimer = chinPop
+            ? (enemy.isBoss ? 0.22 : 0.30)
+            : (enemy.isBoss ? 0.18 : 0.25);
         enemy.vx = dir * launchVx * 0.72;
-        enemy.z = 0;
-        enemy.vz = 0;
+        if (chinPop) {
+          // Crisp upward chin-pop stagger lift off the enemy's heels!
+          enemy.z = math.max(enemy.z, 2);
+          enemy.vz = enemy.isBoss ? launchVz * 0.42 : launchVz;
+        } else {
+          enemy.z = 0;
+          enemy.vz = 0;
+        }
         enemy.struck = false;
         if (hitstop > 0 && !special && !energy) _hitstop(hitstop);
       }
@@ -2617,7 +2651,15 @@ class HarborBrawlGame extends FlameGame {
           enemy.x = _clampToView(enemy.x + enemy.vx * step, 34);
           enemy.vx *= math.exp(-9 * step);
           enemy.y = enemy.y.clamp(kLaneTop, kLaneBottom).toDouble();
-          if (enemy.stateTime >= enemy.hurtTimer) {
+          if (enemy.z > 0 || enemy.vz > 0) {
+            enemy.vz -= kGravity * 1.25 * step;
+            enemy.z += enemy.vz * step;
+            if (enemy.z <= 0) {
+              enemy.z = 0;
+              enemy.vz = 0;
+            }
+          }
+          if (enemy.stateTime >= enemy.hurtTimer && enemy.z <= 0) {
             enemy.setState(FighterState.idle);
             enemy.aiCooldown = math.max(enemy.aiCooldown, 0.26);
           }
@@ -3367,6 +3409,7 @@ class HarborBrawlGame extends FlameGame {
     required bool heavy,
     required bool special,
     bool energy = false,
+    bool upward = false,
   }) {
     final primary = energy
         ? _cyanHot
@@ -3377,22 +3420,22 @@ class HarborBrawlGame extends FlameGame {
       StarBurstVfx(
         x: x,
         y: y,
-        radius: (heavy ? 36.0 : 27.0) * targetSize,
+        radius: (upward ? 42.0 : (heavy ? 36.0 : 27.0)) * targetSize,
         color: primary,
         rotation: _rng.nextDouble() * math.pi,
         life: heavy ? 0.24 : 0.19,
       ),
     );
-    if (heavy || energy) {
+    if (heavy || energy || upward) {
       _fxFront.add(
         AirRingVfx(
           x: x,
           y: y,
-          startRadius: 12,
-          endRadius: (energy ? 52 : 64) * targetSize,
-          color: primary,
-          thickness: 5,
-          life: 0.26,
+          startRadius: upward ? 14 : 12,
+          endRadius: (upward ? 72 : (energy ? 52 : 64)) * targetSize,
+          color: upward ? Colors.white : primary,
+          thickness: upward ? 6 : 5,
+          life: upward ? 0.22 : 0.26,
         ),
       );
     }
@@ -3411,7 +3454,7 @@ class HarborBrawlGame extends FlameGame {
                         Color(0xFFFFE77A),
                         Color(0xFF8FE3FF),
                       ]));
-    final count = heavy ? 14 : 9;
+    final count = upward ? 16 : (heavy ? 14 : 9);
     for (var i = 0; i < count; i++) {
       final angle = _rng.nextDouble() * math.pi * 2;
       final speed =
@@ -3420,8 +3463,8 @@ class HarborBrawlGame extends FlameGame {
         SparkVfx(
           x: x,
           y: y,
-          vx: math.cos(angle) * speed + dir * 80,
-          vy: math.sin(angle) * speed - 85,
+          vx: math.cos(angle) * speed + dir * (upward ? 55 : 80),
+          vy: math.sin(angle) * speed - (upward ? 235 : 85),
           color: colors[i % colors.length],
           size: heavy ? 4.2 : 3.0,
           life: 0.30 + _rng.nextDouble() * 0.24,
@@ -4255,36 +4298,37 @@ class HarborBrawlGame extends FlameGame {
           final spec = f.activeAttackSpec ?? kAttackChain[f.attackStep];
           if (spec.tag == 'left_uppercut' || spec.tag == 'uppercut') {
             if (f.stateTime < spec.activeAt) {
-              // Uppercut launches immediately on Frame 2 (uppercut_01) straight
-              // from punch_05 (uppercut_00) and rises unmistakably through all
-              // 5 buildup poses into the chin-height peak (uppercut_05).
+              // Capcom frame economy: 1 crisp Spring Coil anticipation (1),
+              // then 1 blazing Explosive Snap Launch (2) into impact!
               final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
-              final idx = pre < 0.12
-                  ? 0
-                  : (pre < 0.34
-                      ? 1
-                      : (pre < 0.56 ? 2 : (pre < 0.78 ? 3 : 4)));
-              return _uppercutFrame(idx);
+              return _uppercutFrame(pre < 0.68 ? 1 : 2);
             }
-            // Hold crisp chin-height uppercut peak cleanly through impact and
-            // direct handoff into Right Swing (swing_00 = uppercut_05).
-            return _uppercutFrame(5);
+            // Active Money Frame (3: Chin-Height IMPACT! held for heavy punch weight),
+            // followed by Apex Overshoot (4) and Heavy Grounded Settle (5 -> swing_00)!
+            final postDur = math.max(0.08, spec.duration - spec.activeAt);
+            final post =
+                ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
+            if (post < 0.44) {
+              final pop = (post / 0.28).clamp(0.0, 1.0);
+              return _uppercutFrame(3, bob: -4.5 * (1.0 - pop));
+            }
+            return _uppercutFrame(post < 0.74 ? 4 : 5);
           }
           if (spec.tag == 'right_swing') {
             if (f.stateTime < spec.activeAt) {
-              // Seamless 4-frame buildup from uppercut_05 into shoulder-height hook:
-              // 0 From Uppercut -> 1 Windup Bridge -> 2 Wide Windup -> 3 Hook Drive.
+              // Snappy whip buildup from uppercut_05 into shoulder-height hook:
+              // quick bridge (1), loaded windup (2), blazing 1-frame hook whip (3).
               final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
-              final idx = pre < 0.16
+              final idx = pre < 0.10
                   ? 0
-                  : (pre < 0.44 ? 1 : (pre < 0.74 ? 2 : 3));
+                  : (pre < 0.42 ? 1 : (pre < 0.80 ? 2 : 3));
               return _swingFrame(idx);
             }
             final postDur = math.max(0.08, spec.duration - spec.activeAt);
             final post =
                 ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
             final idx =
-                post < 0.34 ? 4 : (post < 0.60 ? 5 : (post < 0.82 ? 6 : 7));
+                post < 0.36 ? 4 : (post < 0.62 ? 5 : (post < 0.82 ? 6 : 7));
             return _swingFrame(idx);
           }
           if (spec.tag == 'blitz') {
