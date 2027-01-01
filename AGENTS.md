@@ -34,7 +34,7 @@ When adding or fixing any animation frames:
 
 ## 3. Combat & Gameplay Rules
 - **Manual aiming only (no auto-aim / no auto-face):** Never automatically turn ROCK toward the nearest enemy on idle, guard, punch, or plasma shooting. Always honor explicit player facing/steering.
-- **3-hit melee combo:** `Right Punch` (`punch_00..07`) → `Left Uppercut` (`uppercut_00..05`) → `Right Swing` (`swing_00..05`, heavy bowling finisher; holding UP triggers `SKYWARD!` uppercut launcher).
+- **3-hit melee combo:** `Right Punch` (`punch_00..07`) → `Left Uppercut` (`uppercut_00..05`, 6 frames, chin-height, chains directly from `punch_05` and ends on chin peak with no ready reset) → `Right Swing` (`swing_00..07`, shoulder-height heavy bowling finisher, chains directly from `uppercut_05`; holding UP triggers `SKYWARD!` uppercut launcher).
 - **Jump attack:** Airborne `Flying Jump Kick` (`jump_kick_00..03`).
 - **Blocking, Counter & Telegraphs:**
   - Normal enemy attacks: hold Guard mitigates 75% with `guard_02` Block Brace recoil; timed Guard triggers `FighterState.counter` (`counter_00..05`).

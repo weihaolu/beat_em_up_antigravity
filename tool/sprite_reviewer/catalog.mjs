@@ -462,19 +462,21 @@ export function buildSpriteCatalog(workspaceRoot) {
     'Late Recovery',
   ];
   const uppercutRoles = [
-    'Start Stance',
-    'Deep Dip / Coil',
-    'Rising Scoop Drive',
-    'Full Skyward Peak',
-    'Follow-Through',
-    'Late Recovery',
+    'From Right Punch End (punch_05)',
+    'Right Pullback & Uppercut Start',
+    'Mid-Turn & Low-Chest Scoop',
+    'Mid-Chest Rising Drive',
+    'Collarbone Surging Drive',
+    'Chin-Height Peak (End → Swing Start)',
   ];
   const swingRoles = [
-    'Start Stance',
-    'Wide Haymaker Windup',
-    'Sweeping Hook Drive',
-    'Full Hook Impact',
-    'Heavy Follow-Through',
+    'From Uppercut End (uppercut_05)',
+    'Uppercut→Swing Windup Bridge',
+    'Wide Shoulder-Height Windup',
+    'Level Horizontal Hook Drive',
+    'Full Shoulder-Height Impact',
+    'Level Shoulder Follow-Through',
+    'Early Retraction',
     'Late Recovery',
   ];
   const guardRoles = [
@@ -540,13 +542,13 @@ export function buildSpriteCatalog(workspaceRoot) {
       name: 'Combo 2 · Left Uppercut',
       shortName: `2: Uppercut (${uppercutFiles.length})`,
       category: 'character',
-      fps: 16,
+      fps: 12,
       loop: true,
       figureHeight: figPunch,
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
-      description: `${uppercutFiles.length}-frame Combo Hit 2 Left Uppercut on tall 340x340 headroom canvas (figureHeight ${figPunch}).`,
+      description: `${uppercutFiles.length}-frame Combo Hit 2 chin-height Left Uppercut starting directly from punch_05 and ending on the chin-height peak (hands straight off to swing_00, no ready reset).`,
       frames: uppercutFiles.map((file, i) => ({
         file,
         role: uppercutRoles[i] || `Uppercut ${i + 1}`,
@@ -563,11 +565,39 @@ export function buildSpriteCatalog(workspaceRoot) {
       tintGroup: 'character',
       buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
       sourceCode: 'lib/game/harbor_brawl_game.dart',
-      description: `${swingFiles.length}-frame Combo Hit 3 heavy Right Swing haymaker finisher (340x270, figureHeight ${figPunch}).`,
+      description: `${swingFiles.length}-frame Combo Hit 3 shoulder-height Right Swing starting directly from uppercut_05 (340x270, figureHeight ${figPunch}).`,
       frames: swingFiles.map((file, i) => ({
         file,
         role: swingRoles[i] || `Swing ${i + 1}`,
       })),
+    },
+    {
+      id: 'combo_full',
+      name: 'Full 3-Hit Combo Chain',
+      shortName: 'Combo Chain (18)',
+      category: 'character',
+      fps: 16,
+      loop: true,
+      figureHeight: figPunch,
+      tintGroup: 'character',
+      buildScript: scriptIfExists(workspaceRoot, 'tool/build_combat_sprites.py'),
+      sourceCode: 'lib/game/harbor_brawl_game.dart',
+      description:
+        'Unbroken 3-hit combo playback: Right Punch (00-05) → Left Uppercut (01-05, chin-height) → Right Swing (01-07, shoulder-height).',
+      frames: [
+        ...punchFiles.slice(0, 6).map((file, i) => ({
+          file,
+          role: `1·Punch · ${punchRoles[i] || i + 1}`,
+        })),
+        ...uppercutFiles.slice(1, 6).map((file, i) => ({
+          file,
+          role: `2·Uppercut · ${uppercutRoles[i + 1] || i + 2}`,
+        })),
+        ...swingFiles.slice(1).map((file, i) => ({
+          file,
+          role: `3·Swing · ${swingRoles[i + 1] || i + 2}`,
+        })),
+      ],
     },
     {
       id: 'guard',

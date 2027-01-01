@@ -50,10 +50,10 @@ class GameSprites {
   /// Smooth 8-frame Right Punch (Hit 1) straight-cross cycle.
   final List<Sprite> punchFrames;
 
-  /// 6-frame Left Uppercut (Hit 2 & Skyward launcher) on a tall 340x340 canvas.
+  /// 6-frame Chin-Height Left Uppercut (Hit 2: punch_05 -> chin peak, 340x270).
   final List<Sprite> uppercutFrames;
 
-  /// 6-frame heavy Right Swing / Haymaker Finisher (Hit 3 & Dash Blitz).
+  /// 8-frame Shoulder-Height Right Swing Finisher (Hit 3, starts from uppercut_05).
   final List<Sprite> swingFrames;
 
   /// 6-frame Parry Deflect -> Explosive Counter Strike sequence.
@@ -150,7 +150,7 @@ class GameSprites {
 
   static const double actionWidth = 340;
   static const double actionHeight = 270;
-  static const double uppercutHeight = 340;
+  static const double uppercutHeight = actionHeight;
   static const double walkWidth = 256;
   static const double walkHeight = 260;
   static const double runWidth = 300;
@@ -167,7 +167,7 @@ class GameSprites {
       for (var i = 0; i < 4; i++) s('hero/guard_${two(i)}.png'),
       for (var i = 0; i < 8; i++) s('hero/punch_${two(i)}.png'),
       for (var i = 0; i < 6; i++) s('hero/uppercut_${two(i)}.png'),
-      for (var i = 0; i < 6; i++) s('hero/swing_${two(i)}.png'),
+      for (var i = 0; i < 8; i++) s('hero/swing_${two(i)}.png'),
       for (var i = 0; i < 6; i++) s('hero/counter_${two(i)}.png'),
       for (var i = 0; i < 4; i++) s('hero/jump_kick_${two(i)}.png'),
       for (var i = 0; i < 8; i++) s('hero/walk_start_${two(i)}.png'),
@@ -204,7 +204,7 @@ class GameSprites {
     final ready = guardFrames[1];
     final punchFrames = take(8);
     final uppercutFrames = take(6);
-    final swingFrames = take(6);
+    final swingFrames = take(8);
     final counterFrames = take(6);
     final jumpKickFrames = take(4);
     final windup = punchFrames[2];

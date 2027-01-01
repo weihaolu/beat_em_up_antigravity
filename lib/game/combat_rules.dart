@@ -160,6 +160,7 @@ class AttackSpec {
     required this.tag,
     required this.duration,
     required this.activeAt,
+    this.chainAt,
     required this.reach,
     required this.damage,
     required this.lunge,
@@ -176,6 +177,7 @@ class AttackSpec {
   final String tag;
   final double duration;
   final double activeAt;
+  final double? chainAt;
   final double reach;
   final int damage;
   final double lunge;
@@ -189,16 +191,17 @@ class AttackSpec {
   final double hitstop;
 }
 
-/// Three-hit signature brawler combo:
-///   1. Right Punch (fast straight right cross)
-///   2. Left Uppercut (rising uppercut pop)
-///   3. Right Swing (heavy haymaker finisher that bowls foes into crowds)
+/// Three-hit signature brawler combo with seamless pose-to-pose handoffs:
+///   1. Right Punch (fast straight cross; chains directly from punch_05 into Uppercut)
+///   2. Left Uppercut (deliberate, readable chin-height uppercut; chains from uppercut_05 into Swing)
+///   3. Right Swing (heavy shoulder-height haymaker finisher that bowls foes into crowds)
 /// Holding UP on the 3rd hit swaps to the SKYWARD launcher uppercut.
 const List<AttackSpec> kAttackChain = [
   AttackSpec(
     tag: 'right_punch',
     duration: 0.27,
     activeAt: 0.05,
+    chainAt: 0.185,
     reach: 118,
     damage: 11,
     lunge: 14,
@@ -210,23 +213,24 @@ const List<AttackSpec> kAttackChain = [
   ),
   AttackSpec(
     tag: 'left_uppercut',
-    duration: 0.32,
-    activeAt: 0.085,
-    reach: 124,
-    damage: 15,
-    lunge: 18,
+    duration: 0.37,
+    activeAt: 0.16,
+    chainAt: 0.30,
+    reach: 132,
+    damage: 18,
+    lunge: 22,
     knockdown: false,
     word: 'UPPER!',
-    launchVx: 155,
-    launchVz: 165,
-    shake: 6.5,
-    rageGain: 7,
-    hitstop: 0.038,
+    launchVx: 165,
+    launchVz: 210,
+    shake: 8.5,
+    rageGain: 8,
+    hitstop: 0.052,
   ),
   AttackSpec(
     tag: 'right_swing',
-    duration: 0.43,
-    activeAt: 0.12,
+    duration: 0.48,
+    activeAt: 0.145,
     reach: 146,
     damage: 25,
     lunge: 28,
@@ -243,8 +247,8 @@ const List<AttackSpec> kAttackChain = [
 
 const AttackSpec kUppercutFinisher = AttackSpec(
   tag: 'uppercut',
-  duration: 0.43,
-  activeAt: 0.105,
+  duration: 0.46,
+  activeAt: 0.155,
   reach: 132,
   damage: 23,
   lunge: 20,

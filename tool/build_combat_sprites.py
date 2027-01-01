@@ -10,8 +10,13 @@ Generated sources (chroma-keyed #00FF00):
   assets/raw/hero_anim/combat_sources/punch_launch_v3.jpg  (4-frame Right Punch)
   assets/raw/hero_anim/combat_sources/punch_drive_v2.jpg   (3-frame Mid-Drive)
   assets/raw/hero_anim/combat_sources/punch_recover_v3.jpg (4-frame Recovery)
-  assets/raw/hero_anim/combat_sources/uppercut_v1.jpg      (4-frame Left Uppercut)
-  assets/raw/hero_anim/combat_sources/swing_v1.jpg         (4-frame Right Swing)
+  assets/raw/hero_anim/combat_sources/uppercut_v2.jpg                 (Previous canonical Chin-Height Peak Frame #6)
+  assets/raw/hero_anim/combat_sources/uppercut_rot_keys_v1.jpg        (Natural torso-turn #2 & mid-drive #4)
+  assets/raw/hero_anim/combat_sources/uppercut_rot_02_triptych_v1.jpg (50% mid-turn & low scoop #3)
+  assets/raw/hero_anim/combat_sources/uppercut_rot_04_triptych_v1.jpg (Collarbone surging drive #5)
+  assets/raw/hero_anim/combat_sources/swing_v2.jpg                    (4-frame Shoulder-Height Right Swing)
+  assets/raw/hero_anim/combat_sources/swing_entry_triptych_v1.jpg     (Uppercut->Swing windup bridge)
+  assets/raw/hero_anim/combat_sources/swing_recover_triptych_v1.jpg   (Swing unwinding recovery)
   assets/raw/hero_anim/combat_sources/guard_strip_v1.jpg   (4-frame Guard / Block)
   assets/raw/hero_anim/combat_sources/counter_v1.jpg       (4-frame Counter Strike)
   assets/raw/hero_anim/combat_sources/jump_kick_v1.jpg     (4-frame Flying Jump Kick)
@@ -20,8 +25,8 @@ Outputs:
   assets/images/hero/stance.png            (Idle / Start Stance, 340x270)
   assets/images/hero/ready.png             (Alias of guard_01 Active Guard, 340x270)
   assets/images/hero/punch_00..07.png      (8-frame Right Punch, 340x270)
-  assets/images/hero/uppercut_00..05.png   (6-frame Left Uppercut, 340x340)
-  assets/images/hero/swing_00..05.png      (6-frame Right Swing, 340x270)
+  assets/images/hero/uppercut_00..05.png   (6-frame Chin-Height Left Uppercut: punch_05 -> chin peak, 340x270)
+  assets/images/hero/swing_00..07.png      (8-frame Shoulder-Height Right Swing starting from uppercut_05, 340x270)
   assets/images/hero/guard_00..03.png      (4-frame Blocking / Guard, 340x270)
   assets/images/hero/counter_00..05.png    (6-frame Parry Counter, 340x270)
   assets/images/hero/jump_kick_00..03.png  (4-frame Flying Jump Kick, 340x270)
@@ -213,13 +218,34 @@ def build_combat(src_dir: Path, qa_dir: Path | None) -> None:
     drive_mid = _extract_row(src_dir / "punch_drive_v2.jpg", 3)[1]["image"]
     recover = _extract_row(src_dir / "punch_recover_v3.jpg", 4)
 
-    # 3. Left Uppercut (6 frames on 340x340 tall canvas so skyward fist never shrinks body)
-    upper_strip = _extract_row(src_dir / "uppercut_v1.jpg", 4)
-    upper_scale = 245.0 / upper_strip[3]["image"].height
+    # 3. Natural Torso-Rotation Chin-Height Left Uppercut (6 pure frames:
+    #    punch_05 -> right pullback + low launch -> 50% mid-turn scoop ->
+    #    75% mid-chest drive -> 92% collarbone surge -> exact v2 Chin Peak!)
+    upper_v2 = _extract_row(src_dir / "uppercut_v2.jpg", 4)
+    upper_v2_scale = 245.0 / upper_v2[3]["image"].height
+    up_05_h = round(upper_v2[2]["image"].height * upper_v2_scale)
 
-    # 4. Right Swing / Haymaker Finisher (6 frames on 340x270)
-    swing_strip = _extract_row(src_dir / "swing_v1.jpg", 4)
+    up_s1 = _extract_row(src_dir / "uppercut_bp_stage1_v1.jpg", 4)
+    up_s1_scale = 244.0 / up_s1[0]["image"].height
+    # Subtle +3.5% proportion lock compensates for the blueprint's slightly smaller mid-slot scale,
+    # keeping head/vest/shoe volume matched while preserving a crisp -5px athletic spring load.
+    up_01_h = round(up_s1[1]["image"].height * up_s1_scale * 1.035)
+    up_02_h = round(up_s1[2]["image"].height * up_s1_scale * 1.035)
+
+    up_s2 = _extract_row(src_dir / "uppercut_bp_stage2_v1.jpg", 4)
+    up_s2_scale = up_05_h / up_s2[3]["image"].height
+    up_03_h = round(up_s2[1]["image"].height * up_s2_scale * 1.025)
+    up_04_h = round(up_s2[2]["image"].height * up_s2_scale * 1.025)
+
+    # 4. Shoulder-Height Right Swing (8 frames starting from exact end of Left Uppercut)
+    swing_strip = _extract_row(src_dir / "swing_v2.jpg", 4)
     swing_scale = 244.0 / swing_strip[0]["image"].height
+    sw_entry_trip = _extract_row(src_dir / "swing_entry_triptych_v1.jpg", 3)
+    sw_entry_mid = sw_entry_trip[1]["image"]
+    sw_entry_h = round(sw_entry_mid.height * (up_05_h / sw_entry_trip[0]["image"].height))
+    sw_rec_trip = _extract_row(src_dir / "swing_recover_triptych_v1.jpg", 3)
+    sw_rec_mid = sw_rec_trip[1]["image"]
+    sw_rec_h = round(sw_rec_mid.height * (245.0 / sw_rec_trip[0]["image"].height))
 
     # 5. Blocking / Guard (4 frames on 340x270)
     guard_strip = _extract_row(src_dir / "guard_strip_v1.jpg", 4)
@@ -267,30 +293,54 @@ def build_combat(src_dir: Path, qa_dir: Path | None) -> None:
         guard_imgs.append(c)
         _log_frame(f"guard_{i:02d}", label, c)
 
-    # --- Left Uppercut (6 frames on 340x340) ---
+    # --- Left Uppercut (6 frames on 340x270: starts at punch_05, natural gradual
+    #     torso rotation & right-arm pullback, clear low-to-chin left uppercut arc,
+    #     ends on exact v2 Chin Peak!) ---
     upper_imgs: list[Image.Image] = [
-        _lift_to_tall_canvas(stance_im, UPPERCUT_CANVAS_H),
-        place_by_head_anchor(upper_strip[0]["image"], round(upper_strip[0]["image"].height * upper_scale), palette, canvas_h=UPPERCUT_CANVAS_H, x_nudge=-3),
-        place_by_head_anchor(upper_strip[1]["image"], round(upper_strip[1]["image"].height * upper_scale), palette, canvas_h=UPPERCUT_CANVAS_H, x_nudge=4),
-        place_by_head_anchor(upper_strip[2]["image"], round(upper_strip[2]["image"].height * upper_scale), palette, canvas_h=UPPERCUT_CANVAS_H, x_nudge=8),
-        place_by_head_anchor(upper_strip[3]["image"], round(upper_strip[3]["image"].height * upper_scale), palette, canvas_h=UPPERCUT_CANVAS_H, x_nudge=4),
-        _lift_to_tall_canvas(punch_imgs[7], UPPERCUT_CANVAS_H),
+        punch_imgs[5],                                                                # 00: Exact end frame of Right Punch
+        place_by_head_anchor(up_s1[1]["image"],    up_01_h, palette, x_nudge=9),      # 01: Right Pullback + Low Launch
+        place_by_head_anchor(up_s1[2]["image"],    up_02_h, palette, x_nudge=6),      # 02: 50% Mid-Turn Low Scoop
+        place_by_head_anchor(up_s2[1]["image"],    up_03_h, palette, x_nudge=6),      # 03: 75% Mid-Chest Rising Drive
+        place_by_head_anchor(up_s2[2]["image"],    up_04_h, palette, x_nudge=7),      # 04: 92% Collarbone Power Surge
+        place_by_head_anchor(upper_v2[2]["image"], up_05_h, palette, x_nudge=7),      # 05: Exact v2 Chin-Height Peak (END -> Swing Start!)
     ]
-    upper_labels = ["Start Stance", "Dip / Coil", "Rising Scoop", "Skyward Peak", "Follow-Through", "Late Recovery"]
+    upper_labels = [
+        "From Punch End",
+        "Pullback + Launch",
+        "Mid-Turn Scoop",
+        "Mid-Chest Drive",
+        "Collarbone Surge",
+        "Chin-Height Peak",
+    ]
     for i, (lab, c) in enumerate(zip(upper_labels, upper_imgs)):
         c.save(HERO_OUT / f"uppercut_{i:02d}.png")
         _log_frame(f"uppercut_{i:02d}", lab, c)
+    for stale_i in range(len(upper_imgs), 10):
+        stale_p = HERO_OUT / f"uppercut_{stale_i:02d}.png"
+        if stale_p.exists():
+            stale_p.unlink()
 
-    # --- Right Swing / Haymaker Finisher (6 frames on 340x270) ---
+    # --- Right Swing / Haymaker Finisher (8 frames on 340x270, starting from uppercut_05) ---
     swing_imgs: list[Image.Image] = [
-        stance_im,
-        place_by_head_anchor(swing_strip[0]["image"], round(swing_strip[0]["image"].height * swing_scale), palette, x_nudge=-4),
-        place_by_head_anchor(swing_strip[1]["image"], round(swing_strip[1]["image"].height * swing_scale), palette, x_nudge=4),
-        place_by_head_anchor(swing_strip[2]["image"], round(swing_strip[2]["image"].height * swing_scale), palette, x_nudge=12),
-        place_by_head_anchor(swing_strip[3]["image"], round(swing_strip[3]["image"].height * swing_scale), palette, x_nudge=14),
-        punch_imgs[7],
+        upper_imgs[5],  # 00: Exact end frame of Left Uppercut (seamless handoff!)
+        place_by_head_anchor(sw_entry_mid, sw_entry_h, palette, x_nudge=1),                                                # 01: Uppercut->Swing Bridge
+        place_by_head_anchor(swing_strip[0]["image"], round(swing_strip[0]["image"].height * swing_scale), palette, x_nudge=-4),  # 02: Wide Shoulder Windup
+        place_by_head_anchor(swing_strip[1]["image"], round(swing_strip[1]["image"].height * swing_scale), palette, x_nudge=4),   # 03: Level Hook Drive
+        place_by_head_anchor(swing_strip[2]["image"], round(swing_strip[2]["image"].height * swing_scale), palette, x_nudge=12),  # 04: Full Shoulder Impact
+        place_by_head_anchor(swing_strip[3]["image"], round(swing_strip[3]["image"].height * swing_scale), palette, x_nudge=14),  # 05: Level Follow-Through
+        place_by_head_anchor(sw_rec_mid, sw_rec_h, palette, x_nudge=5),                                                    # 06: Early Retraction
+        punch_imgs[7],  # 07: Late Recovery
     ]
-    swing_labels = ["Start Stance", "Wide Windup", "Hook Drive", "Full Impact", "Follow-Through", "Late Recovery"]
+    swing_labels = [
+        "From Uppercut End",
+        "Windup Bridge",
+        "Wide Shoulder Windup",
+        "Level Hook Drive",
+        "Full Shoulder Impact",
+        "Level Follow-Through",
+        "Early Retraction",
+        "Late Recovery",
+    ]
     for i, (lab, c) in enumerate(zip(swing_labels, swing_imgs)):
         c.save(HERO_OUT / f"swing_{i:02d}.png")
         _log_frame(f"swing_{i:02d}", lab, c)
@@ -329,22 +379,22 @@ def build_combat(src_dir: Path, qa_dir: Path | None) -> None:
     punch_imgs[2].save(HERO_OUT / "windup.png")
     punch_imgs[4].save(HERO_OUT / "punch.png")
 
-    # Save master combat sheet (rows of 6 across)
+    # Save master combat sheet (rows of 8 across)
     sheet_rows = [
-        ("PUNCH",     punch_imgs[:6]),
+        ("PUNCH",     punch_imgs),
         ("UPPERCUT",  upper_imgs),
         ("SWING",     swing_imgs),
-        ("GUARD+JK",  [*guard_imgs, jk_imgs[0], jk_imgs[2]]),
-        ("COUNTER",   counter_imgs),
+        ("GUARD+JK",  [*guard_imgs, *jk_imgs]),
+        ("COUNTER",   [*counter_imgs, stance_im, guard_imgs[1]]),
     ]
-    cell_h = UPPERCUT_CANVAS_H
-    sheet = Image.new("RGBA", (CANVAS_W * 6, cell_h * len(sheet_rows)), (0, 0, 0, 0))
+    cell_h = CANVAS_H
+    sheet = Image.new("RGBA", (CANVAS_W * 8, cell_h * len(sheet_rows)), (0, 0, 0, 0))
     for r, (_, imgs) in enumerate(sheet_rows):
         for col, im in enumerate(imgs):
             sheet.alpha_composite(im, (col * CANVAS_W, r * cell_h + (cell_h - im.height)))
     sheet.save(RAW_SHEETS / "combat_sheet.png")
     print(
-        "Wrote stance, guard(4), punch(8), uppercut(6), swing(6), counter(6), "
+        "Wrote stance, guard(4), punch(8), uppercut(6), swing(8), counter(6), "
         f"jump_kick(4) (figureHeight={COMBAT_FIGURE_HEIGHT})."
     )
 
@@ -352,31 +402,24 @@ def build_combat(src_dir: Path, qa_dir: Path | None) -> None:
         qa_dir.mkdir(parents=True, exist_ok=True)
         bg = (18, 22, 38, 255)
         qa_rows = [
-            [f"GUARD {i:02d} · {s[0]}" for i, s in enumerate(guard_specs)] + [f"JK {i:02d}" for i in range(2)],
+            [f"PUNCH {i:02d} · {s[0]}" for i, s in enumerate(punch_specs)],
             [f"UPPER {i:02d} · {l}" for i, l in enumerate(upper_labels)],
             [f"SWING {i:02d} · {l}" for i, l in enumerate(swing_labels)],
-            [f"CNTR {i:02d} · {l}" for i, l in enumerate(counter_labels)],
-            [f"JK {i:02d} · {s[0]}" for i, s in enumerate(jk_specs)] + ["PUNCH 04", "STANCE"],
         ]
-        qa_imgs = [
-            [*guard_imgs, jk_imgs[0], jk_imgs[1]],
-            upper_imgs,
-            swing_imgs,
-            counter_imgs,
-            [*jk_imgs, punch_imgs[4], stance_im],
-        ]
-        qa = Image.new("RGBA", (CANVAS_W * 6, (cell_h + 24) * len(qa_rows)), bg)
+        qa_imgs = [punch_imgs, upper_imgs, swing_imgs]
+        qa = Image.new("RGBA", (CANVAS_W * 8, (cell_h + 24) * len(qa_rows)), bg)
         d = ImageDraw.Draw(qa)
         for r, (labs, imgs) in enumerate(zip(qa_rows, qa_imgs)):
             for col, (lab, im) in enumerate(zip(labs, imgs)):
                 rx, ry = col * CANVAS_W, r * (cell_h + 24) + 24
                 d.line([(rx + int(HEAD_ANCHOR_X), ry), (rx + int(HEAD_ANCHOR_X), ry + cell_h)], fill=(255, 255, 255, 45))
                 d.line([(rx, ry + cell_h - 1), (rx + CANVAS_W, ry + cell_h - 1)], fill=(255, 220, 80, 120))
-                d.line([(rx, ry + cell_h - 246), (rx + CANVAS_W, ry + cell_h - 246)], fill=(80, 220, 255, 90))
+                d.line([(rx, ry + 78), (rx + CANVAS_W, ry + 78)], fill=(80, 255, 160, 120))  # chin line
+                d.line([(rx, ry + 98), (rx + CANVAS_W, ry + 98)], fill=(255, 140, 80, 120))  # shoulder line
                 qa.alpha_composite(im, (rx, ry + (cell_h - im.height)))
                 d.text((rx + 8, ry - 18), lab, fill=(255, 230, 120, 255))
-        qa.save(qa_dir / "qa_all_new_combat.png")
-        print(f"Wrote QA sheet to {qa_dir / 'qa_all_new_combat.png'}")
+        qa.save(qa_dir / "qa_combo_chain.png")
+        print(f"Wrote QA sheet to {qa_dir / 'qa_combo_chain.png'}")
 
 
 def main() -> None:

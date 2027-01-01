@@ -147,7 +147,7 @@ void main() {
       expect(game.sprites.guardFrames.length, 4);
       expect(game.sprites.punchFrames.length, 8);
       expect(game.sprites.uppercutFrames.length, 6);
-      expect(game.sprites.swingFrames.length, 6);
+      expect(game.sprites.swingFrames.length, 8);
       expect(game.sprites.counterFrames.length, 6);
       expect(game.sprites.jumpKickFrames.length, 4);
       expect(game.sprites.walkStart.length, 8);

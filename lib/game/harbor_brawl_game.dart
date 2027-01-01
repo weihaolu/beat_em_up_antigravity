@@ -877,23 +877,27 @@ class HarborBrawlGame extends FlameGame {
       _sfx('whoosh.wav', volume: 0.36);
 
       final depth = depthScaleAt(p.y);
-      final heavyArc = spec.knockdown || spec.damage >= 15;
+      final heavyArc = spec.knockdown || spec.damage >= 18;
       final isUpper = spec.tag == 'left_uppercut' || spec.tag == 'uppercut';
+      final isSkyward = spec.tag == 'uppercut';
       final isSwing = spec.tag == 'right_swing' || spec.tag == 'blitz';
+      if (isUpper || isSwing) {
+        _spawnDust(p.x - p.facing * 14, p.y, 2);
+      }
       _fxFront.add(
         SwingArcVfx(
-          x: p.x + p.facing * (isSwing ? 38 : (heavyArc ? 32 : 26)),
-          y: p.y - (isUpper ? 128 : 108) * depth,
+          x: p.x + p.facing * (isSwing ? 38 : (isUpper ? 36 : 26)),
+          y: p.y - (isSkyward ? 124 : (isUpper ? 110 : 108)) * depth,
           facing: p.facing,
-          radius: isSwing ? 84 : (isUpper ? 72 : 56),
+          radius: isSwing ? 82 : (isSkyward ? 74 : (isUpper ? 64 : 56)),
           color: isSwing
               ? _flameHot
               : (isUpper ? _gold : _cyanHot),
-          thickness: isSwing ? 16 : (isUpper ? 13 : 10),
-          startAngle: isUpper ? 0.65 : (isSwing ? -1.15 : -0.95),
-          sweep: isUpper ? -2.05 : (isSwing ? 2.15 : 1.75),
-          verticalScale: isUpper ? 1.12 : 0.72,
-          life: heavyArc ? 0.17 : 0.13,
+          thickness: isSwing ? 15 : (isUpper ? 14 : 10),
+          startAngle: isUpper ? 0.65 : (isSwing ? -1.05 : -0.95),
+          sweep: isUpper ? -1.90 : (isSwing ? 2.05 : 1.75),
+          verticalScale: isUpper ? 0.96 : (isSwing ? 0.48 : 0.72),
+          life: heavyArc ? 0.18 : 0.13,
         ),
       );
 
@@ -921,22 +925,28 @@ class HarborBrawlGame extends FlameGame {
       p.comboQueued = true;
     }
 
+    final isChainAttack =
+        p.activeAttackSpec == null ||
+        (p.activeAttackSpec != kDashBlitzAttack);
+    final chainTime = spec.chainAt ?? spec.duration;
+    // Seamless pose-to-pose handoff: chain Right Punch (punch_05) directly
+    // into Left Uppercut (uppercut_00), and Left Uppercut (uppercut_05)
+    // directly into Right Swing (swing_00) without snapping back to idle!
+    if (isChainAttack &&
+        p.comboQueued &&
+        p.attackStep < kAttackChain.length - 1 &&
+        p.stateTime >= chainTime) {
+      _faceForAttack();
+      _startPlayerAttack(p.attackStep + 1);
+      return;
+    }
+
     if (p.stateTime >= spec.duration) {
-      final isChainAttack =
-          p.activeAttackSpec == null ||
-          (p.activeAttackSpec != kDashBlitzAttack);
-      if (isChainAttack &&
-          p.comboQueued &&
-          p.attackStep < kAttackChain.length - 1) {
-        _faceForAttack();
-        _startPlayerAttack(p.attackStep + 1);
-      } else {
-        p.setState(FighterState.idle);
-        p.attackStep = 0;
-        p.activeAttackSpec = null;
-        p.comboQueued = false;
-        p.attackHitDone = false;
-      }
+      p.setState(FighterState.idle);
+      p.attackStep = 0;
+      p.activeAttackSpec = null;
+      p.comboQueued = false;
+      p.attackHitDone = false;
     }
   }
 
@@ -4245,37 +4255,67 @@ class HarborBrawlGame extends FlameGame {
           final spec = f.activeAttackSpec ?? kAttackChain[f.attackStep];
           if (spec.tag == 'left_uppercut' || spec.tag == 'uppercut') {
             if (f.stateTime < spec.activeAt) {
+              // Uppercut launches immediately on Frame 2 (uppercut_01) straight
+              // from punch_05 (uppercut_00) and rises unmistakably through all
+              // 5 buildup poses into the chin-height peak (uppercut_05).
               final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
-              return _uppercutFrame(pre < 0.52 ? 1 : 2);
+              final idx = pre < 0.12
+                  ? 0
+                  : (pre < 0.34
+                      ? 1
+                      : (pre < 0.56 ? 2 : (pre < 0.78 ? 3 : 4)));
+              return _uppercutFrame(idx);
+            }
+            // Hold crisp chin-height uppercut peak cleanly through impact and
+            // direct handoff into Right Swing (swing_00 = uppercut_05).
+            return _uppercutFrame(5);
+          }
+          if (spec.tag == 'right_swing') {
+            if (f.stateTime < spec.activeAt) {
+              // Seamless 4-frame buildup from uppercut_05 into shoulder-height hook:
+              // 0 From Uppercut -> 1 Windup Bridge -> 2 Wide Windup -> 3 Hook Drive.
+              final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
+              final idx = pre < 0.16
+                  ? 0
+                  : (pre < 0.44 ? 1 : (pre < 0.74 ? 2 : 3));
+              return _swingFrame(idx);
             }
             final postDur = math.max(0.08, spec.duration - spec.activeAt);
             final post =
                 ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
-            return _uppercutFrame(post < 0.48 ? 3 : (post < 0.78 ? 4 : 5));
+            final idx =
+                post < 0.34 ? 4 : (post < 0.60 ? 5 : (post < 0.82 ? 6 : 7));
+            return _swingFrame(idx);
           }
-          if (spec.tag == 'right_swing' || spec.tag == 'blitz') {
+          if (spec.tag == 'blitz') {
             if (f.stateTime < spec.activeAt) {
               final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
-              return _swingFrame(pre < 0.52 ? 1 : 2);
+              return _swingFrame(pre < 0.50 ? 2 : 3);
             }
             final postDur = math.max(0.08, spec.duration - spec.activeAt);
             final post =
                 ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
-            return _swingFrame(post < 0.42 ? 3 : (post < 0.76 ? 4 : 5));
+            final idx =
+                post < 0.38 ? 4 : (post < 0.64 ? 5 : (post < 0.84 ? 6 : 7));
+            return _swingFrame(idx);
           }
+          final punchChainT = spec.chainAt ?? (spec.duration * 0.68);
           if (f.stateTime < spec.activeAt) {
             // Instant responsive launch through Coil -> Aim -> Explosive Drive.
             final pre = (f.stateTime / spec.activeAt).clamp(0.0, 0.999);
             final preIdx = pre < 0.34 ? 1 : (pre < 0.68 ? 2 : 3);
             return _punchFrame(preIdx);
           }
-          // Full impact extension -> follow-through -> retraction -> recovery.
-          final postDur = math.max(0.08, spec.duration - spec.activeAt);
-          final post =
-              ((f.stateTime - spec.activeAt) / postDur).clamp(0.0, 0.999);
-          final postIdx =
-              post < 0.28 ? 4 : (post < 0.52 ? 5 : (post < 0.78 ? 6 : 7));
-          return _punchFrame(postIdx);
+          if (f.stateTime < punchChainT) {
+            final mid = ((f.stateTime - spec.activeAt) /
+                    math.max(0.04, punchChainT - spec.activeAt))
+                .clamp(0.0, 0.999);
+            return _punchFrame(mid < 0.55 ? 4 : 5);
+          }
+          final rec = ((f.stateTime - punchChainT) /
+                  math.max(0.04, spec.duration - punchChainT))
+              .clamp(0.0, 0.999);
+          return _punchFrame(rec < 0.50 ? 6 : 7);
         }
         if (f.currentMove == EnemyMove.plasmaShot ||
             f.currentMove == EnemyMove.twinOrbs) {
@@ -4291,10 +4331,12 @@ class HarborBrawlGame extends FlameGame {
         if (f.currentMove == EnemyMove.counterStrike ||
             f.currentMove == EnemyMove.unblockableSmash ||
             f.currentMove == EnemyMove.kingpinRush) {
-          if (f.stateTime < 0.06) return _swingFrame(2);
+          if (f.stateTime < 0.06) return _swingFrame(3);
           final sp = ((f.stateTime - 0.06) / math.max(0.12, f.ed.recovery))
               .clamp(0.0, 0.999);
-          return _swingFrame(sp < 0.42 ? 3 : (sp < 0.76 ? 4 : 5));
+          return _swingFrame(
+            sp < 0.36 ? 4 : (sp < 0.62 ? 5 : (sp < 0.84 ? 6 : 7)),
+          );
         }
         if (f.stateTime < 0.05) {
           return _punchFrame(3);
@@ -4328,7 +4370,7 @@ class HarborBrawlGame extends FlameGame {
             (f.currentMove == EnemyMove.counterStrike ||
                 f.currentMove == EnemyMove.unblockableSmash ||
                 f.currentMove == EnemyMove.kingpinRush)) {
-          return _swingFrame(1, bob: math.sin(f.animTime * 46) * 1.6);
+          return _swingFrame(2, bob: math.sin(f.animTime * 46) * 1.6);
         }
         return _Frame(
           S.windup,
